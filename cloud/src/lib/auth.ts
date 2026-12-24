@@ -35,14 +35,26 @@ export function verifySession(token: string | undefined): SessionPayload | null 
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
   try {
-    const expected = crypto.createHmac('sha256', getSecret()).update(body).digest('base64url');
+    const secret = getSecret();
+    const expected = crypto.createHmac('sha256', secret).update(body).digest('base64url');
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    if (a.length !== b.length) {
+      console.log('[diag] verifySession sig length mismatch:', a.length, 'vs', b.length);
+      return null;
+    }
+    if (!crypto.timingSafeEqual(a, b)) {
+      console.log('[diag] verifySession signature mismatch');
+      return null;
+    }
     const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as SessionPayload;
-    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) {
+      console.log('[diag] verifySession expired:', data.exp, 'now:', Math.floor(Date.now() / 1000));
+      return null;
+    }
     return data;
-  } catch {
+  } catch (e) {
+    console.log('[diag] verifySession error:', (e as Error).message);
     return null;
   }
 }
