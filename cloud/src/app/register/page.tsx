@@ -37,7 +37,8 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed');
-      window.location.href = data.redirect || '/dashboard';
+      await new Promise((r) => setTimeout(r, 100));
+      window.location.replace(data.redirect || '/dashboard');
     } catch (err) {
       setError((err as Error).message);
     } finally {

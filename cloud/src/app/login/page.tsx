@@ -23,7 +23,9 @@ const res = await fetch('/api/auth/login', {
 });
 const data = await res.json();
 if (!res.ok) throw new Error(data.error || 'Login failed');
-window.location.href = data.redirect || '/dashboard';
+// Ensure the browser has processed the Set-Cookie before navigating
+await new Promise((r) => setTimeout(r, 100));
+window.location.replace(data.redirect || '/dashboard');
     } catch (err) {
       setError((err as Error).message);
     } finally {
