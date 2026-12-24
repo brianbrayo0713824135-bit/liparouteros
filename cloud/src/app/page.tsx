@@ -45,6 +45,7 @@ export default function LandingPage() {
             <a href="#routers" className="hover:text-white">Supported Routers</a>
             <a href="#pricing" className="hover:text-white">Pricing</a>
             <a href="#faq" className="hover:text-white">FAQ</a>
+            <Link href="/downloads" className="hover:text-white">Downloads</Link>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/login" className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-200 hover:text-white">
@@ -82,6 +83,12 @@ export default function LandingPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
               >
                 Get Started <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/downloads"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                Download Installer
               </Link>
               <Link
                 href="/login"
