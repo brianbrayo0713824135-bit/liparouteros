@@ -1,210 +1,204 @@
-'use client';
-
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  Activity,
+  ArrowRight,
+  BarChart3,
   CreditCard,
-  LayoutDashboard,
-  Package,
-  Router as RouterIcon,
+  Globe,
+  Router,
+  ShieldCheck,
   Ticket,
   Users,
   Wifi,
+  Zap,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 
-interface DashboardData {
-  income: {
-    today: number;
-    yesterday: number;
-    weekly: number;
-    monthly: number;
-    total: number;
-  };
-  customers: {
-    active: number;
-    expired: number;
-    online: number;
-  };
-  routers: {
-    active: number;
-    total: number;
-  };
-  recentTransactions: Array<{
-    id: string;
-    reference: string;
-    tx_type: string;
-    amount_ksh: string;
-    description: string | null;
-    created_at: string;
-  }>;
-  revenueChart: Array<{ day: string; revenue: number }>;
-}
-
-const fmtKsh = (v: number) => `KSh ${v.toLocaleString('en-KE', { minimumFractionDigits: 0 })}`;
-
-const navItems = [
-  { label: 'Dashboard', icon: LayoutDashboard },
-  { label: 'Customers', icon: Users },
-  { label: 'Packages', icon: Package },
-  { label: 'Vouchers', icon: Ticket },
-  { label: 'Payments', icon: CreditCard },
-  { label: 'Routers', icon: RouterIcon },
+const features = [
+  { icon: Router, title: 'Universal OpenWrt Management', desc: 'Onboard compatible routers with hardware detection, safe backups, and outbound HTTPS sync.' },
+  { icon: CreditCard, title: 'Self-Service M-Pesa Daraja', desc: 'Each ISP connects its own PayBill or Till with AES-256-GCM encrypted credentials and verified callbacks.' },
+  { icon: Users, title: 'Customers, Hotspot & PPPoE', desc: 'Manage subscriber accounts, MAC bindings, packages, expiry dates, and bandwidth policies.' },
+  { icon: Ticket, title: 'Vouchers & Offline Cache', desc: 'Generate bulk alphanumeric vouchers and keep authenticating locally when internet drops.' },
+  { icon: Zap, title: 'Captive Portal & Speed Control', desc: 'Deliver branded login portals and enforce download/upload limits and data quotas on the router.' },
+  { icon: BarChart3, title: 'Revenue & Fleet Analytics', desc: 'Real PostgreSQL reporting for daily, weekly, and monthly collections across all your routers.' },
 ];
 
-export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const steps = [
+  { num: '01', title: 'Register your ISP', desc: 'Create your isolated organization account in under a minute.' },
+  { num: '02', title: 'Connect M-Pesa Daraja', desc: 'Add your own PayBill or Till credentials and test OAuth right from Settings.' },
+  { num: '03', title: 'Deploy a router', desc: 'Use the compatibility-checked wizard to pair your OpenWrt router securely.' },
+  { num: '04', title: 'Start billing', desc: 'Create packages, generate vouchers, and monitor live sessions from one control center.' },
+];
 
-  useEffect(() => {
-    fetch('/api/dashboard')
-      .then(async (res) => {
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error || `HTTP ${res.status}`);
-        }
-        return res.json();
-      })
-      .then((json: DashboardData) => setData(json))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
+export default function LandingPage() {
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-slate-900/70 p-6 md:block">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-            <Wifi className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">LipaRouter OS</h1>
-            <p className="text-xs text-slate-400">Unified ISP Platform</p>
+    <div className="min-h-screen bg-[#060b16] text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#060b16]/85 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+              <Wifi className="h-5 w-5" />
+            </span>
+            <span className="text-lg font-bold tracking-tight">LipaRouter OS</span>
+          </Link>
+          <nav className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
+            <a href="#features" className="hover:text-white">Features</a>
+            <a href="#how-it-works" className="hover:text-white">How It Works</a>
+            <a href="#routers" className="hover:text-white">Supported Routers</a>
+            <a href="#pricing" className="hover:text-white">Pricing</a>
+            <a href="#faq" className="hover:text-white">FAQ</a>
+          </nav>
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-200 hover:text-white">
+              Sign In
+            </Link>
+            <Link
+              href="/register"
+              className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+            >
+              Get Started
+            </Link>
           </div>
         </div>
-        <nav className="space-y-1">
-          {navItems.map((item, idx) => (
-            <div
-              key={item.label}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${
-                idx === 0
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
-              }`}
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </div>
-          ))}
-        </nav>
-      </aside>
+      </header>
 
-      <main className="flex-1 p-6 md:p-8">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">ISP Overview</h2>
-            <p className="text-sm text-slate-400">
-              Live figures queried from PostgreSQL. Configure DATABASE_URL to connect your instance.
+      <main>
+        <section className="relative overflow-hidden border-b border-slate-800/70">
+          <div className="mx-auto max-w-7xl px-6 py-24 text-center md:py-32">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-medium text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" /> Multi-tenant ISP operating system for OpenWrt &amp; M-Pesa
+            </div>
+            <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-white md:text-6xl">
+              Run Your ISP. Manage Every Connection.{' '}
+              <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+                From One Platform.
+              </span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-2xl text-base text-slate-400 md:text-lg">
+              LipaRouter OS unifies router management, captive portals, vouchers, hotspot billing, PPPoE, and
+              self-service M-Pesa Daraja payments in one secure operating system.
             </p>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-300">
-            <Activity className="h-3.5 w-3.5 text-emerald-400" />
-            {loading ? 'Loading…' : error ? 'Database unavailable' : 'Live'}
-          </div>
-        </header>
-
-        {error && (
-          <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
-            Unable to load live metrics: <span className="font-mono">{error}</span>. Ensure PostgreSQL is running,{' '}
-            <code className="rounded bg-slate-900 px-1.5 py-0.5">DATABASE_URL</code> is set, and{' '}
-            <code className="rounded bg-slate-900 px-1.5 py-0.5">cloud/db/schema.sql</code> has been applied.
-          </div>
-        )}
-
-        <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {[
-            { label: "Today's Income", value: fmtKsh(data?.income.today ?? 0) },
-            { label: "Yesterday's Income", value: fmtKsh(data?.income.yesterday ?? 0) },
-            { label: 'Weekly Income', value: fmtKsh(data?.income.weekly ?? 0) },
-            { label: 'Monthly Income', value: fmtKsh(data?.income.monthly ?? 0) },
-            { label: 'Total Sales', value: fmtKsh(data?.income.total ?? 0) },
-          ].map((kpi) => (
-            <div key={kpi.label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-              <p className="text-xs font-medium text-slate-400">{kpi.label}</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{loading ? '—' : kpi.value}</p>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+              >
+                Get Started <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                Sign In
+              </Link>
             </div>
-          ))}
+          </div>
         </section>
 
-        <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { label: 'Active Customers', value: data?.customers.active ?? 0 },
-            { label: 'Online Customers', value: data?.customers.online ?? 0 },
-            { label: 'Expired Customers', value: data?.customers.expired ?? 0 },
-            { label: 'Active Routers', value: `${data?.routers.active ?? 0} / ${data?.routers.total ?? 0}` },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-              <p className="text-xs font-medium text-slate-400">{stat.label}</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-400">{loading ? '—' : stat.value}</p>
-            </div>
-          ))}
+        <section id="features" className="mx-auto max-w-7xl px-6 py-20">
+          <div className="mb-12 text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-white">Everything your ISP needs</h2>
+            <p className="mt-3 text-slate-400">Built as one unified product — online control plane and local OpenWrt agent.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {features.map((f) => (
+              <div key={f.title} className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <f.icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 text-lg font-semibold text-white">{f.title}</h3>
+                <p className="mt-2 text-sm text-slate-400">{f.desc}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 xl:col-span-2">
-            <h3 className="mb-4 text-sm font-semibold text-slate-200">14-Day Revenue (KSh)</h3>
-            <div className="h-64 w-full">
-              {data && data.revenueChart.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.revenueChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                    <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
-                    <YAxis stroke="#94a3b8" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: 8 }}
-                    />
-                    <Area type="monotone" dataKey="revenue" stroke="#10b981" fill="#10b981" fillOpacity={0.18} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
-                  No recorded sales yet.
+        <section id="how-it-works" className="border-y border-slate-800/70 bg-slate-950/60">
+          <div className="mx-auto max-w-7xl px-6 py-20">
+            <h2 className="mb-12 text-center text-3xl font-bold tracking-tight text-white">How It Works</h2>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
+              {steps.map((s) => (
+                <div key={s.num} className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+                  <span className="font-mono text-xs font-bold text-cyan-400">{s.num}</span>
+                  <h3 className="mt-2 text-base font-semibold text-white">{s.title}</h3>
+                  <p className="mt-2 text-sm text-slate-400">{s.desc}</p>
                 </div>
-              )}
+              ))}
             </div>
           </div>
+        </section>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <h3 className="mb-4 text-sm font-semibold text-slate-200">Recent Transactions</h3>
-            {data && data.recentTransactions.length > 0 ? (
-              <div className="space-y-3">
-                {data.recentTransactions.map((tx) => (
-                  <div key={tx.id} className="flex items-center justify-between border-b border-slate-800/80 pb-2 text-sm">
-                    <div>
-                      <p className="font-mono text-xs text-slate-300">{tx.reference}</p>
-                      <p className="text-xs text-slate-500">{tx.description ?? tx.tx_type}</p>
-                    </div>
-                    <span className="font-medium text-emerald-400">{fmtKsh(Number(tx.amount_ksh))}</span>
-                  </div>
-                ))}
+        <section id="routers" className="mx-auto max-w-7xl px-6 py-20">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 md:p-12">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              <div className="max-w-2xl">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">
+                  <Globe className="h-4 w-4" /> Hardware Compatibility
+                </div>
+                <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">Universal OpenWrt architecture</h2>
+                <p className="mt-3 text-sm text-slate-400">
+                  LipaRouter OS inspects hardware resources, CPU architecture, flash, and RAM before installation,
+                  recommending the right profile (LITE, STANDARD, or ADVANCED). Only physically tested devices are
+                  marked Verified; all other targets remain clearly labeled Under Investigation.
+                </p>
               </div>
-            ) : (
-              <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
-                No transactions recorded yet.
+              <Link
+                href="/register"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20"
+              >
+                Open Deployment Wizard
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="pricing" className="border-t border-slate-800/70 bg-slate-950/60">
+          <div className="mx-auto max-w-4xl px-6 py-20 text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-white">Simple SaaS plans for growing ISPs</h2>
+            <p className="mt-3 text-slate-400">
+              Platform subscription billing is kept strictly separate from your customers&apos; M-Pesa internet payments.
+              Your customer collections go directly to your own PayBill or Till.
+            </p>
+            <div className="mt-8">
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+              >
+                Create Your ISP Account <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq" className="mx-auto max-w-4xl px-6 py-20">
+          <h2 className="mb-8 text-center text-2xl font-bold text-white">Frequently Asked Questions</h2>
+          <div className="space-y-4">
+            {[
+              { q: 'Where do customer M-Pesa payments go?', a: 'Directly to your ISP’s own configured PayBill or Till number. Each organization stores its own AES-256-GCM encrypted Daraja credentials.' },
+              { q: 'What happens if a router loses internet?', a: 'Local captive portal login, cached voucher authentication, speed enforcement, and event queueing continue on the router and sync automatically when internet returns.' },
+              { q: 'Is each ISP’s data isolated?', a: 'Yes. Every organization has its own tenant scope across customers, routers, packages, vouchers, transactions, and Daraja credentials.' },
+            ].map((item) => (
+              <div key={item.q} className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+                <h3 className="font-semibold text-white">{item.q}</h3>
+                <p className="mt-1.5 text-sm text-slate-400">{item.a}</p>
               </div>
-            )}
+            ))}
           </div>
         </section>
       </main>
+
+      <footer className="border-t border-slate-800 bg-[#050912] py-10 text-sm text-slate-400">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row">
+          <div className="flex items-center gap-2 font-semibold text-slate-200">
+            <Wifi className="h-4 w-4 text-emerald-400" /> LipaRouter OS
+          </div>
+          <div className="flex flex-wrap gap-6">
+            <a href="#features" className="hover:text-white">Features</a>
+            <a href="#routers" className="hover:text-white">Supported Routers</a>
+            <Link href="/login" className="hover:text-white">Sign In</Link>
+            <Link href="/register" className="hover:text-white">Get Started</Link>
+          </div>
+          <p className="text-xs text-slate-500">&copy; {new Date().getFullYear()} LipaRouter OS. Unified ISP Platform.</p>
+        </div>
+      </footer>
     </div>
   );
 }
