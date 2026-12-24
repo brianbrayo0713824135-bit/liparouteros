@@ -20,9 +20,9 @@
 ## Local build (not published)
 
 - File: `installer/release/LipaRouter OS Installer Setup 2.0.0.exe`
-- Size: 86,895,270 bytes.
-- SHA-256: `e3d4d9beaf178c9f36c570210c29e7f372c47ae469da384280623b8021855c77`.
+- Size: 86,907,719 bytes.
+- SHA-256: `a740e9346f6f222199609df7ab867311093c7d20e08aa7e87098c0e13a22f526`.
 - Authenticode status: `NotSigned`.
-- The package/resource smoke check passed, but the packaged app did not show a window in two launch attempts. It is not a releasable asset.
+- The package/resource smoke check passed. The setup UI was observed and the registered installed copy rendered its v2.0.0 interface, but setup progressed amid detected user input and the installed copy's provenance was not confirmed. No controlled clean-install or pairing-flow test was completed. It is not a releasable asset.
 
 No release was created, no existing immutable release was changed, and no public link was replaced.

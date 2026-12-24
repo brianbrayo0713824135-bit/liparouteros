@@ -16,7 +16,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
             <h2>Installer Error</h2>
             <p>The installer interface failed to render.</p>
             <pre style={{ background: '#060b14', border: '1px solid #1d2b42', padding: 12, overflow: 'auto', maxHeight: 300 }}>{this.state.error?.message || String(this.state.error)}</pre>
-            <p className="tiny">Check the logs in %APPDATA%\\LipaRouter OS Installer\\logs\\ for details.</p>
+            <p className="tiny">Check %APPDATA%\\liparouter-os-installer\\logs\\ and %TEMP%\\liparouter-os-installer-startup.log for details.</p>
           </div>
         </div>
       );
@@ -45,6 +45,7 @@ type Device = {
 type Catalogue = { devices: any[]; error?: string };
 
 const NAV = [
+  { id: 'pair', label: 'Pair Router', ico: '⌁' },
   { id: 'discover', label: 'Router Discovery', ico: '◎' },
   { id: 'device', label: 'Device Information', ico: '◍' },
   { id: 'firmware', label: 'Firmware Catalogue', ico: '▤' },
@@ -54,11 +55,18 @@ const NAV = [
 ];
 
 function App() {
-  const [tab, setTab] = useState('discover');
+  const [tab, setTab] = useState('pair');
   const [devices, setDevices] = useState<Device[]>([]);
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [selected, setSelected] = useState<Device | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [pairing, setPairing] = useState(false);
+  const [pairingCode, setPairingCode] = useState('');
+  const [pairingIp, setPairingIp] = useState('');
+  const [pairingUsername, setPairingUsername] = useState('root');
+  const [pairingPort, setPairingPort] = useState(22);
+  const [privateKeyPath, setPrivateKeyPath] = useState('');
+  const [pairResult, setPairResult] = useState<any>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const [ssh, setSsh] = useState({ username: 'root', port: 22, privateKeyPath: '' });
   const [recovery, setRecovery] = useState<any>(null);
@@ -96,6 +104,62 @@ function App() {
       appendLog(`Scan error: ${e?.message || e}`);
     } finally {
       setScanning(false);
+    }
+  }, [appendLog]);
+
+  const pairRouter = useCallback(async () => {
+    if (!/^[A-Fa-f0-9]{24}$/.test(pairingCode)) {
+      appendLog('Pairing code must contain exactly 24 hexadecimal characters.', 'error');
+      return;
+    }
+    if (!pairingIp || !privateKeyPath) {
+      appendLog('Enter the router IPv4 address and an SSH private-key path.', 'error');
+      return;
+    }
+    const accepted = window.confirm(
+      'Install the LipaRouter management agent on this router and send the pairing code? This does not install firmware or change network configuration.'
+    );
+    if (!accepted) return;
+
+    setPairing(true);
+    setPairResult(null);
+    appendLog('Starting router agent pairing.');
+    try {
+      const result = await window.lipa.pairRouter({
+        pairingCode,
+        ip: pairingIp.trim(),
+        username: pairingUsername.trim(),
+        port: pairingPort,
+        privateKeyPath: privateKeyPath.trim(),
+      });
+      setPairResult(result);
+      if (result.ok) {
+        appendLog(`Router agent paired and first authenticated sync completed for ${result.device.model || 'unknown model'}.`);
+        setPairingCode('');
+      } else {
+        appendLog(`Pairing stopped at ${result.stage}: ${result.error}`, 'error');
+      }
+    } catch (e: any) {
+      appendLog(`Pairing failed: ${e?.message || e}`, 'error');
+    } finally {
+      setPairing(false);
+    }
+  }, [appendLog, pairingCode, pairingIp, pairingPort, pairingUsername, privateKeyPath]);
+
+  const openRouterDashboard = useCallback(async () => {
+    try {
+      await window.lipa.openRouterDashboard();
+    } catch (e: any) {
+      appendLog(`Could not open the router dashboard: ${e?.message || e}`, 'error');
+    }
+  }, [appendLog]);
+
+  const choosePrivateKey = useCallback(async () => {
+    try {
+      const keyPath = await window.lipa.selectPrivateKey();
+      if (keyPath) setPrivateKeyPath(keyPath);
+    } catch (e: any) {
+      appendLog(`Could not select the SSH private key: ${e?.message || e}`, 'error');
     }
   }, [appendLog]);
 
@@ -145,7 +209,7 @@ function App() {
           <div style={{ padding: 40, color: '#ef5b5b', fontFamily: 'system-ui', height: '100vh', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h2>Installer Initialization Error</h2>
             <p>The <code>window.lipa</code> bridge is not available. The Electron preload script may not have loaded correctly.</p>
-            <p>Check the diagnostic log at: <strong>%APPDATA%\\LipaRouter OS Installer\\logs\\</strong></p>
+            <p>Check %APPDATA%\\liparouter-os-installer\\logs\\ and %TEMP%\\liparouter-os-installer-startup.log.</p>
             <button onClick={() => window.location.reload()} style={{ padding: '8px 16px', cursor: 'pointer' }}>Reload</button>
           </div>
         </div>
@@ -187,6 +251,152 @@ function App() {
         </header>
 
         <div className="content">
+          {tab === 'pair' && (
+            <div className="stack">
+              <div className="card">
+                <h2>Pair an OpenWrt router</h2>
+                <p className="hint">
+                  Create a single-use code in your ISP dashboard, then connect to the router with an SSH key. The installer deploys the management agent, preserves the existing network configuration, and requests a real authenticated sync. It does not flash firmware.
+                </p>
+                <div className="row" style={{ marginBottom: 16 }}>
+                  <button className="primary" onClick={openRouterDashboard}>Open router dashboard</button>
+                  <button onClick={scan} disabled={scanning}>{scanning ? 'Scanning…' : 'Discover local devices'}</button>
+                </div>
+                <div className="grid cols-2">
+                  <div className="field">
+                    <label htmlFor="pairing-code">Single-use pairing code</label>
+                    <input
+                      id="pairing-code"
+                      className="mono"
+                      type="password"
+                      autoComplete="off"
+                      maxLength={24}
+                      value={pairingCode}
+                      onChange={(event) => setPairingCode(event.target.value.replace(/[^A-Fa-f0-9]/g, '').toUpperCase())}
+                      placeholder="24 hexadecimal characters"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pairing-ip">Router IPv4 address</label>
+                    <input
+                      id="pairing-ip"
+                      className="mono"
+                      value={pairingIp}
+                      onChange={(event) => setPairingIp(event.target.value)}
+                      placeholder="192.168.1.1"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pairing-username">SSH username</label>
+                    <input
+                      id="pairing-username"
+                      value={pairingUsername}
+                      onChange={(event) => setPairingUsername(event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pairing-port">SSH port</label>
+                    <input
+                      id="pairing-port"
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={pairingPort}
+                      onChange={(event) => setPairingPort(Number(event.target.value))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pairing-key">SSH private-key file</label>
+                    <div className="row">
+                      <input
+                        id="pairing-key"
+                        className="mono"
+                        style={{ flex: 1, minWidth: 220 }}
+                        value={privateKeyPath}
+                        onChange={(event) => setPrivateKeyPath(event.target.value)}
+                        placeholder="C:\\Users\\you\\.ssh\\id_ed25519"
+                      />
+                      <button type="button" onClick={choosePrivateKey}>Browse</button>
+                    </div>
+                  </div>
+                </div>
+                <p className="tiny muted" style={{ marginTop: 12 }}>
+                  Windows OpenSSH Client and key-based router access are required. The key is used locally and is not uploaded. First SSH connections use trust-on-first-use; verify the local router address before continuing. Router credentials are created by the router agent and stored on the router with root-only permissions.
+                </p>
+                <div className="row" style={{ marginTop: 14 }}>
+                  <button
+                    className="primary"
+                    onClick={pairRouter}
+                    disabled={pairing || !pairingCode || !pairingIp || !privateKeyPath}
+                  >
+                    {pairing ? 'Pairing router…' : 'Install agent and pair'}
+                  </button>
+                </div>
+              </div>
+
+              {devices.length > 0 && (
+                <div className="card">
+                  <h3>Discovered network candidates</h3>
+                  <p className="hint">TCP discovery alone does not prove device identity. Select an address to continue with authenticated SSH hardware detection.</p>
+                  <div className="stack">
+                    {devices.map((device) => (
+                      <div className="row between" key={device.ip}>
+                        <span className="small">
+                          <span className="mono">{device.ip}</span> · {device.manufacturer || 'Unknown'} {device.model || 'device'}
+                        </span>
+                        <button className="small" onClick={() => setPairingIp(device.ip)}>Use this address</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {pairResult && (
+                <div className="card">
+                  <h3>{pairResult.ok ? 'Router agent sync completed' : 'Pairing did not complete'}</h3>
+                  {pairResult.ok ? (
+                    <>
+                      <p className="ok-text small">The router agent accepted the pairing code and its first authenticated sync completed.</p>
+                      <table>
+                        <tbody>
+                          <tr><th>Manufacturer</th><td>{pairResult.device.manufacturer || 'Not reported'}</td></tr>
+                          <tr><th>Model</th><td>{pairResult.device.model || 'Not reported'}</td></tr>
+                          <tr><th>Hardware revision</th><td>{pairResult.device.hardware_revision || 'Not reported'}</td></tr>
+                          <tr><th>OpenWrt target</th><td className="mono">{pairResult.device.openwrt_target}</td></tr>
+                          <tr><th>CPU architecture</th><td>{pairResult.device.cpu_arch || 'Not reported'}</td></tr>
+                        </tbody>
+                      </table>
+                      <p className="tiny muted">Confirm the router appears under the organisation that created the pairing code.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="danger-text small">Stopped at {pairResult.stage}: {pairResult.error}</p>
+                      {pairResult.agentInstalled && (
+                        <p className="tiny muted">
+                          {pairResult.credentialsStored === true
+                            ? 'The agent is installed and router credentials were saved, but the first sync failed. The agent retries automatically; do not pair this router again.'
+                            : pairResult.credentialsStored === false
+                              ? 'The agent is installed but has no cloud credential yet. Check the code and internet connection; generate a fresh code if this one expired.'
+                              : 'The agent may be installed, but its credential state could not be checked. Inspect router logs before retrying.'}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div className="card">
+                <h3>Safety and recovery</h3>
+                <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+                  <li>The agent installer backs up existing UCI network settings before installing its service.</li>
+                  <li>Existing router credentials block re-pairing; this wizard does not rotate or replace them.</li>
+                  <li>Unknown OpenWrt targets are rejected. MikroTik RouterOS devices are not supported by this agent workflow.</li>
+                  <li>Firmware installation remains disabled until an exact hardware profile and signed image pass physical validation.</li>
+                </ul>
+              </div>
+            </div>
+          )}
+
           {tab === 'discover' && (
             <div className="stack">
               <div className="card">

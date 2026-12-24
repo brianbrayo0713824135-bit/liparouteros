@@ -5,7 +5,7 @@ This audit covers the main dashboard, installer, and download controls inspected
 | Control/page | Destination or operation | Auth/permission | State |
 |---|---|---|---|
 | Dashboard sidebar | Overview, routers, customers, packages, vouchers, subscription, M-Pesa settings | Session-protected routes; API permissions apply | Routes exist and build; authenticated click-through not tested. |
-| Add router | `POST /api/routers`, returns one-use code | Session; operators denied | UI/API implemented; no safe tenant integration test. No QR or installer handoff. |
+| Add router | `POST /api/routers`, returns one-use code | Session; operators denied | UI/API implemented; no safe tenant integration test. Code must be manually entered in the installer; no QR flow. |
 | Router details/config save | `GET/PATCH /api/routers/{id}` | Session and organisation scope | Implemented in source; no live router apply/ack. |
 | Router credential rotation/revocation | `POST/DELETE /api/routers/{id}/credentials` | Session; operators denied | API exists; no dashboard controls. Rotation requires manual credential update and is not an installer workflow. |
 | Customer CRUD/search/suspend | `/api/customers` | Session and tenant scope | Controls wired to API in source; no two-tenant test. Customer session-history controls are missing. |
@@ -16,6 +16,7 @@ This audit covers the main dashboard, installer, and download controls inspected
 | Installer scan/inspect | Local TCP/HTTP/ARP probing | Local machine; no cloud auth | Real probing code; no router network test. Identity can remain unknown. |
 | Installer backup | SSH command to router `/tmp/liparouter-backup.tar.gz` | Router SSH access | Described in UI; not tested on a router and does not download the archive to the PC. |
 | Installer firmware install | Disabled control with reason | N/A | Correctly disabled: no approved firmware or real install/reboot verification. |
-| Installer pairing | No control | N/A | Missing. |
+| Installer open router dashboard | Opens `/dashboard/routers` in the system browser | ISP dashboard session required in browser | Wired to a fixed HTTPS URL; not authenticated in this UI session. |
+| Installer pairing | SSH agent transfer/detection/install, then router agent `POST /api/router/pair` and first `/api/router/sync` | User confirms; private/link-local IPv4; key-based root SSH; one-use code created by an authenticated ISP admin | Source initializes the Pair Router view; simulated transport tests pass. The installed GUI launch was observed, but no pairing control was used. Live cloud response, physical device, tenant assignment, and heartbeat are unverified; production lacks migrations 005/006. |
 | Public download | `/downloads/installer` | Public | Safely returns HTTP 503 JSON until a validated release exists; no EXE is returned. |
 | Logout | `/api/auth/logout` | Session | API route exists; not tested in an authenticated browser session. |

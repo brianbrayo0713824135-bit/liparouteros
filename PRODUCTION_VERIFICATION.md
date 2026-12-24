@@ -14,6 +14,10 @@
 
 The public download page was visually inspected in Chrome. The existing GitHub v2.0.0 release asset was downloaded: 174,717,161 bytes, SHA-256 `eb5fb38120826757d211559bbba3f187c2770927bcf331e17c99de055ff48fd4`, `MZ` executable header, Authenticode `NotSigned`. It is not approved for the current source.
 
+The production login page was also inspected without submitting credentials. Production schema inspection found the `db/schema.sql` baseline and schema additions through migration 004, but not migration 005's `payments.mpesa_configuration_id`, migration 006's router identity columns, or `router_pairing_codes`. No production database mutation was made.
+
+The latest local Windows test package is version 2.0.0, 86,907,719 bytes, SHA-256 `a740e9346f6f222199609df7ab867311093c7d20e08aa7e87098c0e13a22f526`, and unsigned. It is not published; the live download gate remains disabled.
+
 ## Deployment state
 
-No source changes were pushed, no production migration was applied, and no Vercel deployment was triggered. Therefore the live site is not evidence for the local changes. Do not claim a current deployment or API integration based on the local build.
+No source changes from this turn were pushed, no production migration was applied, and no Vercel deployment was triggered. Therefore the live site is not evidence for the local changes. Do not claim a current deployment or API integration based on the local build.

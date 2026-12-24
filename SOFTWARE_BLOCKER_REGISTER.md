@@ -2,9 +2,9 @@
 
 | Priority | Blocker | Evidence / release impact |
 |---|---|---|
-| P0 | Installer launch does not produce a visible window | Two approved local launches failed to expose a window; app was not running afterward. Do not publish the local EXE. |
+| P1 | Controlled installer installation and pairing workflow remain unverified | The registered installed copy launched and rendered its v2.0.0 interface. The setup UI advanced amid detected user input, so the exact installed artifact/provenance is unconfirmed; clean install/uninstall and packaged pairing-flow tests remain outstanding. |
 | P0 | No verified firmware/profile pipeline | Catalogue profiles remain investigatory; no artifact/signature/approval or firmware install/recovery test. |
-| P0 | Windows installer has no complete install, pairing, post-reboot verification flow | Installation is disabled; pairing, firmware download/signature verification, reboot and first-heartbeat flow are missing. |
+| P0 | Windows installer lacks release-ready installation and recovery | A pairing wizard and agent provisioning flow now exist and pass simulated SSH tests. Firmware download/signature validation, safe firmware installation, reboot verification, clean install/uninstall, and physical first-heartbeat tests remain incomplete. |
 | P0 | Router service integration is incomplete | No tested captive portal, PPPoE, FreeRADIUS, accounting, expiry/FUP enforcement, remote command/ack protocol, or offline policy. |
 | P0 | No end-to-end tenant/security integration tests | Existing tests are unit tests; no two-tenant, pairing, revocation, router sync, or payment integration suite was run. |
 | P1 | Migrations are not deployed | Migrations 005/006 passed a temporary-branch schema check and were discarded; production/default branch is unchanged. Current uncommitted APIs depend on those migrations. |

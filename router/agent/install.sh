@@ -52,6 +52,15 @@ if [ ! -s /etc/liparouter/device-id ]; then
   chmod 600 /etc/liparouter/device-id
 fi
 
+PAIRING_CODE_FILE="${LIPAROUTER_PAIRING_CODE_FILE:-}"
+if [ -n "$PAIRING_CODE_FILE" ]; then
+  if [ ! -r "$PAIRING_CODE_FILE" ]; then
+    echo "[LipaRouter OS] ERROR: Pairing code file is not readable." >&2
+    exit 1
+  fi
+  LIPAROUTER_PAIRING_CODE="$(cat "$PAIRING_CODE_FILE")"
+fi
+
 if [ -n "${LIPAROUTER_PAIRING_CODE:-}" ]; then
   if ! printf '%s' "$LIPAROUTER_PAIRING_CODE" | grep -Eiq '^[a-f0-9]{24}$'; then
     echo "[LipaRouter OS] ERROR: Pairing code must be the 24-character code shown in the ISP dashboard." >&2
@@ -59,6 +68,7 @@ if [ -n "${LIPAROUTER_PAIRING_CODE:-}" ]; then
   fi
   printf '%s' "$LIPAROUTER_PAIRING_CODE" | tr '[:lower:]' '[:upper:]' > /etc/liparouter/pairing-code
   chmod 600 /etc/liparouter/pairing-code
+  [ -z "$PAIRING_CODE_FILE" ] || rm -f "$PAIRING_CODE_FILE"
 fi
 
 # Install the agent and its supervised boot service.

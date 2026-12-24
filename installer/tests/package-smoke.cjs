@@ -10,6 +10,10 @@ const required = [
   path.join(release, 'win-unpacked', 'resources', 'resources', 'device-catalogue.json'),
   path.join(release, 'win-unpacked', 'resources', 'resources', 'compatibility-matrix.json'),
   path.join(release, 'win-unpacked', 'resources', 'resources', 'icon.png'),
+  path.join(release, 'win-unpacked', 'resources', 'router-agent', 'install.sh'),
+  path.join(release, 'win-unpacked', 'resources', 'router-agent', 'detect.sh'),
+  path.join(release, 'win-unpacked', 'resources', 'router-agent', 'sync.sh'),
+  path.join(release, 'win-unpacked', 'resources', 'router-agent', 'init.d', 'liparouter-sync'),
 ];
 
 for (const file of required) {
@@ -19,7 +23,7 @@ for (const file of required) {
 }
 
 const archive = path.join(release, 'win-unpacked', 'resources', 'app.asar');
-for (const entry of ['dist/index.html', 'electron/main.cjs', 'electron/preload.cjs', 'electron/compatibility.cjs']) {
+for (const entry of ['dist/index.html', 'electron/main.cjs', 'electron/preload.cjs', 'electron/compatibility.cjs', 'electron/pairing.cjs']) {
   if (asar.statFile(archive, entry).size === 0) {
     throw new Error(`Packaged application entry is empty: ${entry}`);
   }

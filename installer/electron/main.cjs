@@ -2,14 +2,39 @@
 // Firmware installation stays disabled until real device validation and an
 // approved, signed release are available.
 
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const http = require('http');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
+const STARTUP_LOG_PATH = path.join(os.tmpdir(), 'liparouter-os-installer-startup.log');
+
+function writeStartupTrace(message) {
+  try {
+    fs.appendFileSync(STARTUP_LOG_PATH, `[${new Date().toISOString()}] ${message}\n`);
+  } catch (error) {
+    console.error('Could not write the installer startup trace.', error);
+  }
+}
+
+writeStartupTrace('Electron main process entry.');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+writeStartupTrace('Electron module loaded.');
+process.on('uncaughtException', (error) => {
+  const message = `Uncaught main-process exception: ${error.stack || error.message}`;
+  writeStartupTrace(message);
+  dialog.showErrorBox('LipaRouter OS Installer startup failed', message);
+  app.exit(1);
+});
+process.on('unhandledRejection', (reason) => {
+  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
+  writeStartupTrace(`Unhandled main-process rejection: ${message}`);
+  dialog.showErrorBox('LipaRouter OS Installer error', message);
+});
+
 const { classify } = require('./compatibility.cjs');
+const { pairRouterAgent } = require('./pairing.cjs');
 
 let IS_DEV;
 try { IS_DEV = !app.isPackaged; } catch { IS_DEV = process.resourcesPath.endsWith('Electron') || process.resourcesPath.includes('electron'); }
@@ -17,13 +42,16 @@ const MAIN_WINDOW_URL = IS_DEV ? 'http://localhost:5173' : null;
 const RESOURCES_DIR = IS_DEV ? path.join(__dirname, '..', 'resources') : path.join(process.resourcesPath, 'resources');
 const CATALOGUE_PATH = path.join(RESOURCES_DIR, 'device-catalogue.json');
 const MATRIX_PATH = path.join(RESOURCES_DIR, 'compatibility-matrix.json');
-const LOG_DIR = path.join(app.getPath('userData'), 'logs');
+const AGENT_DIR = IS_DEV
+  ? path.join(__dirname, '..', '..', 'router', 'agent')
+  : path.join(process.resourcesPath, 'router-agent');
 
 let mainWindow = null;
 
 function logDir() {
-  if (!fs.existsSync(LOG_DIR)) fs.mkdirSync(LOG_DIR, { recursive: true });
-  return LOG_DIR;
+  const directory = path.join(app.getPath('userData'), 'logs');
+  if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
+  return directory;
 }
 function writeLog(entry) {
   const line = `[${new Date().toISOString()}] ${entry.level.toUpperCase()}: ${entry.message}`;
@@ -31,7 +59,11 @@ function writeLog(entry) {
     const file = path.join(logDir(), `installer-${new Date().toISOString().slice(0, 10)}.log`);
     fs.appendFileSync(file, line + '\n');
   } catch (error) {
-    console.error('Failed to write installer diagnostics.', error);
+    try {
+      fs.appendFileSync(STARTUP_LOG_PATH, `${line}\nLog write failure: ${error.message}\n`);
+    } catch (startupLogError) {
+      console.error('Failed to write installer diagnostics.', startupLogError);
+    }
   }
   return line;
 }
@@ -44,7 +76,7 @@ function showStartupFailure(message) {
     '>': '&gt;',
     '"': '&quot;',
   })[character]);
-  const html = `<!doctype html><meta charset="utf-8"><title>Installer startup failed</title><body style="font:16px system-ui;padding:32px;background:#0b1120;color:#e2e8f0"><h1>Installer startup failed</h1><p>The interface could not start.</p><pre style="white-space:pre-wrap">${escaped}</pre><p>Diagnostic logs are stored in the application data logs folder.</p></body>`;
+  const html = `<!doctype html><meta charset="utf-8"><title>Installer startup failed</title><body style="font:16px system-ui;padding:32px;background:#0b1120;color:#e2e8f0"><h1>Installer startup failed</h1><p>The interface could not start.</p><pre style="white-space:pre-wrap">${escaped}</pre><p>Diagnostics: ${STARTUP_LOG_PATH}</p></body>`;
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch((error) => {
       writeLog({ level: 'error', message: `Could not display startup error: ${error.message}` });
@@ -360,6 +392,28 @@ ipcMain.handle('discover', async () => {
 
 ipcMain.handle('catalogue', () => loadCatalogue());
 
+ipcMain.handle('pair-router', async (_e, input) => {
+  return pairRouterAgent(input, {
+    agentDir: AGENT_DIR,
+    execFileImpl: execFile,
+    spawnImpl: spawn,
+    log: logMsg,
+  });
+});
+
+ipcMain.handle('open-router-dashboard', async () => {
+  await shell.openExternal('https://liparouteros.ispflow.co.ke/dashboard/routers');
+});
+
+ipcMain.handle('select-private-key', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select SSH private key',
+    properties: ['openFile'],
+    buttonLabel: 'Use private key',
+  });
+  return result.canceled ? null : result.filePaths[0] || null;
+});
+
 ipcMain.handle('inspect', async (_e, ip) => {
   const d = await probeDevice(ip);
   if (!d) return { error: 'No responsive device at that address.' };
@@ -409,6 +463,7 @@ function logMsg(message, level = 'info') {
 }
 
 app.whenReady().then(() => {
+  writeStartupTrace('Electron app ready.');
   try {
     writeLog({ level: 'info', message: 'Application startup' });
     writeLog({ level: 'info', message: `Packaged: ${app.isPackaged}, Version: ${app.getVersion()}, Electron: ${process.versions.electron}` });
