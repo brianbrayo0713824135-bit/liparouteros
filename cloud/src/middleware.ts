@@ -13,7 +13,6 @@ export async function middleware(req: NextRequest) {
 
   const token = req.cookies.get('liparouter_session')?.value;
   const session = await verifySession(token);
-  console.log('[diag] middleware pathname:', pathname, 'token present:', !!token, 'session valid:', !!session, 'role:', session?.role);
 
   if (!session) {
     if (pathname.startsWith('/api/')) {
