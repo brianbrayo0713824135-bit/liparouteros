@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import DashboardSidebar from '../../dashboard/_components/sidebar';
 
 export default function MpesaSettingsPage() {
   const [organizationId, setOrganizationId] = useState('');
@@ -73,7 +74,9 @@ export default function MpesaSettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-6 text-slate-100">
+    <div className="flex min-h-screen bg-slate-950 text-slate-100">
+      <DashboardSidebar />
+      <main className="mx-auto max-w-2xl flex-1 p-6 pb-24 md:p-8">
       <h1 className="text-2xl font-semibold">Settings &rsaquo; Payment Integrations &rsaquo; M-Pesa Daraja</h1>
       <p className="mt-1 text-sm text-slate-400">
         Configure your ISP&apos;s own PayBill or Till credentials. Secrets are encrypted at rest with AES-256-GCM and
@@ -188,6 +191,7 @@ export default function MpesaSettingsPage() {
       {status && (
         <p className="mt-4 rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm text-emerald-300">{status}</p>
       )}
-    </main>
+      </main>
+    </div>
   );
 }
