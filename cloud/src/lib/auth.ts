@@ -49,7 +49,17 @@ export function verifySession(token: string | undefined): SessionPayload | null 
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const jar = await cookies();
-  const token = jar.get(COOKIE_NAME)?.value;
+  let token = jar.get(COOKIE_NAME)?.value;
+  // Fallback: read directly from request headers if cookies() returns nothing
+  if (!token) {
+    try {
+      const { headers } = await import('next/headers');
+      const h = await headers();
+      const cookieHeader = h.get('cookie') || '';
+      const match = cookieHeader.match(new RegExp(`${COOKIE_NAME}=([^;]+)`));
+      if (match) token = decodeURIComponent(match[1]);
+    } catch { /* ignore */ }
+  }
   console.log('[diag] getSessionFromCookies cookie present:', !!token, 'length:', token?.length ?? 0);
   return verifySession(token);
 }
