@@ -2,11 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Wifi } from 'lucide-react';
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [businessName, setBusinessName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -28,6 +26,7 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           business_name: businessName,
           owner_name: ownerName,
@@ -38,7 +37,7 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed');
-      router.push('/dashboard');
+      window.location.href = data.redirect || '/dashboard';
     } catch (err) {
       setError((err as Error).message);
     } finally {
