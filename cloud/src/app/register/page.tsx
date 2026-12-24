@@ -1,51 +1,35 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { registerAction } from './actions';
 import Link from 'next/link';
 import { Wifi } from 'lucide-react';
 
 export default function RegisterPage() {
-  const router = useRouter();
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
   const [businessName, setBusinessName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
     if (password !== confirm) {
       setError('Passwords do not match.');
       return;
     }
-    setBusy(true);
-    try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          business_name: businessName,
-          owner_name: ownerName,
-          phone,
-          email,
-          password,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Registration failed');
-      router.push(data.redirect || '/dashboard');
-      router.refresh();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await registerAction(formData);
+      if (result?.error) {
+        setError(result.error);
+      }
+    });
   }
 
   return (
@@ -60,23 +44,23 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <label className="block text-sm">
             ISP / Business Name
-            <input className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required />
+            <input name="business_name" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required />
           </label>
           <label className="block text-sm">
             Owner Full Name
-            <input className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
+            <input name="owner_name" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
           </label>
           <label className="block text-sm">
             Phone Number
-            <input className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" placeholder="2547XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input name="phone" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" placeholder="2547XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <label className="block text-sm">
             Email Address
-            <input type="email" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input name="email" type="email" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className="block text-sm">
             Password (min 8 characters)
-            <input type="password" minLength={8} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input name="password" type="password" minLength={8} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </label>
           <label className="block text-sm">
             Confirm Password
@@ -85,8 +69,8 @@ export default function RegisterPage() {
 
           {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300">{error}</p>}
 
-          <button type="submit" disabled={busy} className="w-full rounded-lg bg-emerald-500 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
-            {busy ? 'Creating account…' : 'Create Account'}
+          <button type="submit" disabled={isPending} className="w-full rounded-lg bg-emerald-500 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
+            {isPending ? 'Creating account…' : 'Create Account'}
           </button>
         </form>
 
