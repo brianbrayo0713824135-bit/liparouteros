@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Wifi } from 'lucide-react';
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -15,17 +17,16 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
-const res = await fetch('/api/auth/login', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  credentials: 'include',
-  body: JSON.stringify({ email, password }),
-});
-const data = await res.json();
-if (!res.ok) throw new Error(data.error || 'Login failed');
-// Ensure the browser has processed the Set-Cookie before navigating
-await new Promise((r) => setTimeout(r, 100));
-window.location.replace(data.redirect || '/dashboard');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Login failed');
+      router.push(data.redirect || '/dashboard');
+      router.refresh();
     } catch (err) {
       setError((err as Error).message);
     } finally {

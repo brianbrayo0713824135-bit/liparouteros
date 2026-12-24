@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Wifi } from 'lucide-react';
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [businessName, setBusinessName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -37,8 +39,8 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed');
-      await new Promise((r) => setTimeout(r, 100));
-      window.location.replace(data.redirect || '/dashboard');
+      router.push(data.redirect || '/dashboard');
+      router.refresh();
     } catch (err) {
       setError((err as Error).message);
     } finally {
