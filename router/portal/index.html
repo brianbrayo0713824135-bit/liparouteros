@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LipaRouter Wi-Fi Hotspot</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem}
+    .card{width:100%;max-width:360px;background:#111827;border:1px solid #1f2937;border-radius:14px;padding:1.75rem}
+    h1{font-size:1.25rem;margin-bottom:.25rem;text-align:center}
+    p.sub{font-size:.85rem;color:#94a3b8;text-align:center;margin-bottom:1.25rem}
+    label{display:block;font-size:.8rem;color:#cbd5e1;margin-bottom:.4rem}
+    input[type="text"]{width:100%;padding:.75rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:1rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1rem}
+    button{width:100%;padding:.75rem;border:0;border-radius:8px;background:#10b981;color:#052e16;font-weight:700;font-size:.95rem;cursor:pointer}
+    .err{margin-top:.85rem;font-size:.85rem;color:#f87171;text-align:center}
+    .note{margin-top:1rem;font-size:.75rem;color:#64748b;text-align:center}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>LipaRouter Wi-Fi</h1>
+    <p class="sub">Enter your voucher code to connect</p>
+    <form action="/opennds_preauth/" method="get">
+      <input type="hidden" name="fas" value="{{FAS}}">
+      <input type="hidden" name="submitted" value="1">
+      <label for="voucher">Voucher Code</label>
+      <input id="voucher" name="voucher" type="text" value="{{VOUCHER}}" placeholder="e.g. A7K9M2P4X8" required autocomplete="off">
+      <button type="submit">Connect</button>
+    </form>
+    <div class="err">{{ERROR_MSG}}</div>
+    <p class="note">Offline voucher login works even when internet is temporarily unavailable. New M-Pesa purchases require connectivity.</p>
+  </main>
+</body>
+</html>

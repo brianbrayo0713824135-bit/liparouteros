@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+.next/
+dist/
+out/
+*.tsbuildinfo
+
+# Secrets & local environment files (keep .env.example)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Keys & local data
+*.pem
+*.key
+*.log
+tmp/
+
+# Nested upstream git repos (preserved locally; install/clone separately)
+openNDS/
+RoseNet-Captive-Portal/

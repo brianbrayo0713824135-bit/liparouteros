@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { query } from '@/lib/db';
+import { generateVoucherCode } from '@/lib/security';
+
+const bulkSchema = z.object({
+  organization_id: z.string().uuid(),
+  package_id: z.string().uuid(),
+  count: z.number().int().min(1).max(500),
+  code_length: z.number().int().min(8).max(16).default(10),
+  batch_label: z.string().max(64).optional(),
+});
+
+export async function GET(req: NextRequest) {
+  try {
+    const status = req.nextUrl.searchParams.get('status');
+    const res = status
+      ? await query(
+          `SELECT v.*, p.name AS package_name, p.download_kbps, p.upload_kbps, p.duration_minutes
+           FROM vouchers v JOIN packages p ON p.id = v.package_id
+           WHERE v.status = $1 ORDER BY v.created_at DESC LIMIT 200`,
+          [status]
+        )
+      : await query(
+          `SELECT v.*, p.name AS package_name, p.download_kbps, p.upload_kbps, p.duration_minutes
+           FROM vouchers v JOIN packages p ON p.id = v.package_id
+           ORDER BY v.created_at DESC LIMIT 200`
+        );
+    return NextResponse.json({ vouchers: res.rows });
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const parsed = bulkSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request', issues: parsed.error.issues }, { status: 400 });
+    }
+    const { organization_id, package_id, count, code_length, batch_label } = parsed.data;
+    const pkgRes = await query<{ price_ksh: string }>(
+      'SELECT price_ksh FROM packages WHERE id = $1 AND organization_id = $2',
+      [package_id, organization_id]
+    );
+    if (!pkgRes.rowCount) {
+      return NextResponse.json({ error: 'Package not found' }, { status: 404 });
+    }
+    const price = pkgRes.rows[0].price_ksh;
+
+    const codes = new Set<string>();
+    while (codes.size < count) {
+      codes.add(generateVoucherCode(code_length));
+    }
+
+    const inserted = [];
+    for (const code of codes) {
+      const r = await query(
+        `INSERT INTO vouchers (organization_id, code, package_id, price_ksh, batch_label)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (code) DO NOTHING
+         RETURNING id, code, status, price_ksh, batch_label, created_at`,
+        [organization_id, code, package_id, price, batch_label ?? null]
+      );
+      if (r.rowCount) inserted.push(r.rows[0]);
+    }
+
+    return NextResponse.json({ created: inserted.length, vouchers: inserted }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
+}

@@ -1,0 +1,31 @@
+name: LipaRouter OS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run automated security, compatibility, and deployment tests
+        run: node --test cloud/tests/security.test.mjs cloud/tests/compatibility.test.mjs cloud/tests/deployment.test.mjs
+
+      - name: Validate device catalogue JSON
+        run: node -e "const d = JSON.parse(require('fs').readFileSync('router/build/device-catalogue.json','utf8')); if (!Array.isArray(d.devices) || d.devices.length === 0) process.exit(1); console.log('Validated', d.devices.length, 'device entries');"
+
+      - name: Validate router shell script syntax
+        run: |
+          sh -n router/agent/detect.sh
+          sh -n router/agent/install.sh
+          sh -n router/agent/sync.sh
