@@ -3,7 +3,15 @@ import type { NextRequest } from 'next/server';
 import { verifySession } from '@/lib/auth';
 
 const PUBLIC_PATHS = ['/', '/login', '/register', '/features', '/how-it-works', '/pricing', '/supported-routers', '/documentation', '/downloads', '/downloads/installer'];
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/health', '/api/router/', '/api/vouchers/redeem', '/_next/', '/favicon.ico'];
+const PUBLIC_PREFIXES = [
+  '/api/auth/',
+  '/api/health',
+  '/api/router/',
+  '/api/vouchers/redeem',
+  '/api/payments/mpesa/callback',
+  '/_next/',
+  '/favicon.ico',
+];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

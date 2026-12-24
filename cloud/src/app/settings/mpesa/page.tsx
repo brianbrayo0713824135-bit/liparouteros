@@ -4,7 +4,6 @@ import { useState } from 'react';
 import DashboardSidebar from '../../dashboard/_components/sidebar';
 
 export default function MpesaSettingsPage() {
-  const [organizationId, setOrganizationId] = useState('');
   const [label, setLabel] = useState('Default M-Pesa');
   const [environment, setEnvironment] = useState<'sandbox' | 'production'>('sandbox');
   const [transactionType, setTransactionType] = useState<'CustomerPayBillOnline' | 'CustomerBuyGoodsOnline'>(
@@ -27,7 +26,6 @@ export default function MpesaSettingsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          organization_id: organizationId,
           label,
           environment,
           transaction_type: transactionType,
@@ -52,7 +50,7 @@ export default function MpesaSettingsPage() {
   }
 
   async function handleTestOAuth() {
-    if (!savedId || !organizationId) {
+    if (!savedId) {
       setStatus('Save a configuration first before testing OAuth credentials.');
       return;
     }
@@ -62,7 +60,7 @@ export default function MpesaSettingsPage() {
       const res = await fetch('/api/settings/mpesa/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ organization_id: organizationId, configuration_id: savedId }),
+        body: JSON.stringify({ configuration_id: savedId }),
       });
       const data = await res.json();
       setStatus(data.message || data.error || 'Test completed.');
@@ -84,15 +82,6 @@ export default function MpesaSettingsPage() {
       </p>
 
       <form onSubmit={handleSave} className="mt-6 space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <label className="block text-sm">
-          Organization ID (UUID)
-          <input
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-            value={organizationId}
-            onChange={(e) => setOrganizationId(e.target.value)}
-            required
-          />
-        </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block text-sm">
             Label

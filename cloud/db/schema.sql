@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS routers (
   router_uid        TEXT NOT NULL UNIQUE,
   name              TEXT NOT NULL,
   location          TEXT,
-  hardware_model    TEXT NOT NULL DEFAULT 'TP-Link TL-MR3420 V5',
+  hardware_model    TEXT NOT NULL DEFAULT 'unknown',
   firmware_version  TEXT NOT NULL DEFAULT 'unknown',
   status            TEXT NOT NULL DEFAULT 'offline' CHECK (status IN ('online', 'offline', 'maintenance')),
   wan_status        TEXT NOT NULL DEFAULT 'unknown' CHECK (wan_status IN ('up', 'down', 'unknown')),

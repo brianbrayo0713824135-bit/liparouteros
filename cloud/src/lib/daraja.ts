@@ -67,3 +67,67 @@ export async function fetchDarajaOAuthToken(
     clearTimeout(timer);
   }
 }
+
+export async function queryDarajaStkPayment(
+  credentials: Pick<DarajaCredentials, 'consumerKey' | 'consumerSecret' | 'shortcode' | 'passkey' | 'environment'>,
+  checkoutRequestId: string,
+  timeoutMs = 10000
+): Promise<{ ok: boolean; pending?: boolean; resultCode?: string; error?: string }> {
+  const token = await fetchDarajaOAuthToken(
+    credentials.consumerKey,
+    credentials.consumerSecret,
+    credentials.environment,
+    timeoutMs
+  );
+  if (!token.ok || !token.accessToken) {
+    return { ok: false, error: token.error ?? 'Could not authenticate with Daraja.' };
+  }
+
+  const timestamp = formatDarajaTimestamp();
+  const password = Buffer.from(`${credentials.shortcode}${credentials.passkey}${timestamp}`).toString('base64');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(
+      `${getBaseUrl(credentials.environment)}/mpesa/stkpushquery/v1/query`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          BusinessShortCode: credentials.shortcode,
+          Password: password,
+          Timestamp: timestamp,
+          CheckoutRequestID: checkoutRequestId,
+        }),
+        signal: controller.signal,
+      }
+    );
+    const data = (await response.json()) as {
+      ResponseCode?: string;
+      ResultCode?: string | number;
+      errorMessage?: string;
+    };
+    if (!response.ok || data.ResponseCode !== '0') {
+      return {
+        ok: false,
+        error: data.errorMessage ?? `Daraja STK query was rejected (HTTP ${response.status}).`,
+      };
+    }
+    if (data.ResultCode === undefined) return { ok: true, pending: true };
+    return { ok: true, pending: false, resultCode: String(data.ResultCode) };
+  } catch (err) {
+    const error = err as Error;
+    return {
+      ok: false,
+      error: error.name === 'AbortError'
+        ? `Daraja STK query timed out after ${timeoutMs}ms.`
+        : `Could not verify the Daraja payment: ${error.message}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

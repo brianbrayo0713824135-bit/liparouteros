@@ -14,9 +14,16 @@ export async function GET(_req: NextRequest, context: RouteContext) {
 
     const routerResult = await query(
       `SELECT id, router_uid, name, location, hardware_model, manufacturer, firmware_version,
-              status, wan_status, connected_users, last_seen_at, config_version, desired_config,
+              CASE WHEN status = 'maintenance' THEN status
+                   WHEN pairing_status = 'paired' AND last_seen_at > now() - interval '90 seconds' THEN 'online'
+                   ELSE 'offline' END AS status,
+              pairing_status, hardware_revision, serial_number, management_mac,
+              firmware_build_id, agent_version, agent_build_id, cpu_percent,
+              memory_total_mb, memory_used_mb, storage_total_mb, storage_used_mb,
+              uptime_seconds, wan_rx_bytes, wan_tx_bytes, hotspot_sessions, pppoe_sessions,
+              wan_status, connected_users, last_seen_at, config_version, desired_config,
               cpu_arch, ram_mb, flash_free_kb, openwrt_version, openwrt_target,
-              kernel_version, firewall_type, resource_profile, capabilities, created_at
+              openwrt_subtarget, kernel_version, firewall_type, resource_profile, capabilities, created_at
        FROM routers WHERE id = $1 AND organization_id = $2`,
       [id, session.organizationId]
     );

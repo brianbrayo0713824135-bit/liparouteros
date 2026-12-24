@@ -76,6 +76,22 @@ export default function DashboardPage() {
           ))}
         </section>
 
+        {data && (
+          <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: 'Routers online', value: `${data.routers.active} / ${data.routers.total}` },
+              { label: 'Active customers', value: data.customers.active.toLocaleString('en-KE') },
+              { label: 'Expired customers', value: data.customers.expired.toLocaleString('en-KE') },
+              { label: 'Active subscriber sessions', value: data.customers.online.toLocaleString('en-KE') },
+            ].map((kpi) => (
+              <div key={kpi.label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+                <p className="text-xs font-medium text-slate-400">{kpi.label}</p>
+                <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{kpi.value}</p>
+              </div>
+            ))}
+          </section>
+        )}
+
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 xl:col-span-2">
             <h3 className="mb-4 text-sm font-semibold text-slate-200">14-Day Revenue (KSh)</h3>

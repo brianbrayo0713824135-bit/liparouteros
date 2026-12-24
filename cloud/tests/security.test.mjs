@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { generatePairingCode, hashRouterSecret } from '../src/lib/security.ts';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -31,4 +32,13 @@ test('router secret hash is deterministic SHA-256 hex', () => {
   const h2 = crypto.createHash('sha256').update(secret).digest('hex');
   assert.equal(h1, h2);
   assert.equal(h1.length, 64);
+});
+
+test('pairing codes are high-entropy uppercase hex values stored as hashes', () => {
+  const first = generatePairingCode();
+  const second = generatePairingCode();
+  assert.match(first.code, /^[A-F0-9]{24}$/);
+  assert.equal(first.hash, hashRouterSecret(first.code));
+  assert.notEqual(first.code, second.code);
+  assert.notEqual(first.hash, first.code);
 });

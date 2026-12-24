@@ -15,7 +15,7 @@
 import * as fs from 'fs';
 
 const CACHE_FILE = getenv('LIPAROUTER_CACHE') || '/etc/liparouter/cache.json';
-const QUEUE_FILE = getenv('LIPAROUTER_QUEUE') || '/tmp/liparouter/queue.jsonl';
+const QUEUE_FILE = getenv('LIPAROUTER_QUEUE') || '/etc/liparouter/queue.jsonl';
 
 function loadCache() {
 	let raw = fs.readfile(CACHE_FILE);
@@ -36,8 +36,13 @@ function saveCacheAtomic(data) {
 function queueEvent(eventType, payload) {
 	let dir = fs.dirname(QUEUE_FILE);
 	if (!fs.stat(dir)) fs.mkdir(dir);
+	let eventId = trim(fs.readfile('/proc/sys/kernel/random/uuid') || '');
+	if (!eventId) {
+		let existing = fs.readfile(QUEUE_FILE) || '';
+		eventId = sprintf('%d-%d-%s', time(), length(existing), eventType);
+	}
 	let ev = {
-		event_id: sprintf('%d-%s-%s', time(), eventType, payload.code || payload.mac || 'sys'),
+		event_id: eventId,
 		event_type: eventType,
 		payload: payload
 	};
@@ -68,7 +73,20 @@ function cmdRedeem(code, ip, mac) {
 		print('ERR Voucher not found in local cache\n');
 		exit(1);
 	}
-	if (found.status != 'unused' && !(found.status == 'active' && found.bound_mac == mac)) {
+	if (found.service_type && found.service_type != 'hotspot') {
+		print('ERR Voucher is not a hotspot voucher\n');
+		exit(1);
+	}
+	if (found.status == 'active' && found.bound_mac == mac) {
+		let remaining = int((int(found.expires_at || 0) - now) / 60);
+		if (remaining > 0) {
+			printf('OK %d %d %d 0 %d\n', remaining, int(found.upload_kbps || 1024), int(found.download_kbps || 2048), found.data_limit_mb ? int(found.data_limit_mb) * 1024 : 0);
+			exit(0);
+		}
+		print('ERR Voucher has expired\n');
+		exit(1);
+	}
+	if (found.status != 'unused') {
 		print('ERR Voucher already used\n');
 		exit(1);
 	}
@@ -84,7 +102,13 @@ function cmdRedeem(code, ip, mac) {
 	found.expires_at = now + (dur * 60);
 	saveCacheAtomic(cache);
 
-	queueEvent('voucher_redeemed', { code: code, ip: ip, mac: mac, duration_minutes: dur });
+	queueEvent('voucher_redeemed', {
+		code: code,
+		ip: ip,
+		mac: mac,
+		duration_minutes: dur,
+		redeemed_at: now
+	});
 	printf('OK %d %d %d 0 %d\n', dur, upKbps, downKbps, downQuotaKb);
 	exit(0);
 }

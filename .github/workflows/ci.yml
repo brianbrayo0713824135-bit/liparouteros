@@ -18,8 +18,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run automated security, compatibility, and deployment tests
-        run: node --test cloud/tests/security.test.mjs cloud/tests/compatibility.test.mjs cloud/tests/deployment.test.mjs
+      - name: Run automated security, compatibility, deployment and Daraja tests
+        run: node --experimental-strip-types --test cloud/tests/*.test.mjs
 
       - name: Validate device catalogue JSON
         run: node -e "const d = JSON.parse(require('fs').readFileSync('router/build/device-catalogue.json','utf8')); if (!Array.isArray(d.devices) || d.devices.length === 0) process.exit(1); console.log('Validated', d.devices.length, 'device entries');"
@@ -29,3 +29,36 @@ jobs:
           sh -n router/agent/detect.sh
           sh -n router/agent/install.sh
           sh -n router/agent/sync.sh
+          sh -n router/agent/daemon.sh
+          sh -n router/agent/init.d/liparouter-sync
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: installer/package-lock.json
+
+      - name: Install installer dependencies
+        working-directory: installer
+        run: npm ci
+
+      - name: Run installer compatibility tests and type-check
+        working-directory: installer
+        run: |
+          npm test
+          npm run typecheck
+
+      - name: Build Windows installer
+        working-directory: installer
+        run: npm run build
+
+      - name: Verify packaged resources and setup artifact
+        working-directory: installer
+        run: npm run test:package

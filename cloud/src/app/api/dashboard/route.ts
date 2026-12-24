@@ -35,7 +35,10 @@ export async function GET(req: NextRequest) {
       `, [orgId]),
       query<{ active_routers: string; total_routers: string }>(`
         SELECT
-          COUNT(*) FILTER (WHERE status = 'online')::text AS active_routers,
+          COUNT(*) FILTER (
+            WHERE pairing_status = 'paired'
+              AND last_seen_at > now() - interval '90 seconds'
+          )::text AS active_routers,
           COUNT(*)::text AS total_routers
         FROM routers
         WHERE organization_id = $1

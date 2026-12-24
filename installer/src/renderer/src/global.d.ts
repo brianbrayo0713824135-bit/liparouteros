@@ -11,9 +11,6 @@ declare global {
       logs: () => Promise<string[]>;
       logTail: (file: string) => Promise<string>;
       systemInfo: () => Promise<any>;
-      pickFile: () => Promise<string | null>;
-      sha256File: (filePath: string) => Promise<string>;
-      onInstallProgress: (cb: (p: any) => void) => (() => void) | void;
       onLog: (cb: (line: string) => void) => (() => void) | void;
     };
   }

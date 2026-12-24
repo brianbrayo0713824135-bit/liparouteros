@@ -41,6 +41,11 @@ export function generateRouterSecret(): { prefix: string; secret: string; hash: 
   };
 }
 
+export function generatePairingCode(): { code: string; hash: string } {
+  const code = crypto.randomBytes(12).toString('hex').toUpperCase();
+  return { code, hash: hashRouterSecret(code) };
+}
+
 export function safeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);

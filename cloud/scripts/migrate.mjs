@@ -9,6 +9,8 @@ const MIGRATIONS = [
   'db/migrations/002_universal_hardware.sql',
   'db/migrations/003_mpesa_daraja.sql',
   'db/migrations/004_dashboard_management.sql',
+  'db/migrations/005_mpesa_payment_verification.sql',
+  'db/migrations/006_secure_router_pairing.sql',
 ];
 
 async function main() {

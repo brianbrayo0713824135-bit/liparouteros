@@ -1,17 +1,15 @@
 // LipaRouter OS Installer - Electron main process
-// Real Windows desktop application. All firmware installation is gated by
-// device verification and explicit operator confirmation. When no real
-// network device or image is reachable/available, the app clearly labels
-// the operation as SIMULATED and never flashes hardware.
+// Firmware installation stays disabled until real device validation and an
+// approved, signed release are available.
 
-const { app, BrowserWindow, ipcMain, dialog, shell, autoUpdater } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const http = require('http');
-const { execFile, spawn } = require('child_process');
-const crypto = require('crypto');
+const { execFile } = require('child_process');
+const { classify } = require('./compatibility.cjs');
 
 let IS_DEV;
 try { IS_DEV = !app.isPackaged; } catch { IS_DEV = process.resourcesPath.endsWith('Electron') || process.resourcesPath.includes('electron'); }
@@ -29,9 +27,32 @@ function logDir() {
 }
 function writeLog(entry) {
   const line = `[${new Date().toISOString()}] ${entry.level.toUpperCase()}: ${entry.message}`;
-  const file = path.join(logDir(), `installer-${new Date().toISOString().slice(0, 10)}.log`);
-  try { fs.appendFileSync(file, line + '\n'); } catch { /* best effort */ }
+  try {
+    const file = path.join(logDir(), `installer-${new Date().toISOString().slice(0, 10)}.log`);
+    fs.appendFileSync(file, line + '\n');
+  } catch (error) {
+    console.error('Failed to write installer diagnostics.', error);
+  }
   return line;
+}
+
+function showStartupFailure(message) {
+  writeLog({ level: 'error', message });
+  const escaped = message.replace(/[&<>"]/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+  })[character]);
+  const html = `<!doctype html><meta charset="utf-8"><title>Installer startup failed</title><body style="font:16px system-ui;padding:32px;background:#0b1120;color:#e2e8f0"><h1>Installer startup failed</h1><p>The interface could not start.</p><pre style="white-space:pre-wrap">${escaped}</pre><p>Diagnostic logs are stored in the application data logs folder.</p></body>`;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch((error) => {
+      writeLog({ level: 'error', message: `Could not display startup error: ${error.message}` });
+    });
+    mainWindow.show();
+    return;
+  }
+  dialog.showErrorBox('LipaRouter OS Installer startup failed', message);
 }
 
 function createWindow() {
@@ -52,16 +73,25 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    writeLog({ level: 'error', message: `Failed to load ${validatedURL}: ${errorDescription} (code ${errorCode})` });
+    const message = `Failed to load ${validatedURL}: ${errorDescription} (code ${errorCode})`;
+    writeLog({ level: 'error', message });
     if (IS_DEV && MAIN_WINDOW_URL) {
       writeLog({ level: 'warn', message: 'Dev server unavailable, falling back to bundled index.html' });
       mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')).catch((err) => {
-        writeLog({ level: 'error', message: `Fallback load failed: ${err.message}` });
+        showStartupFailure(`Fallback load failed: ${err.message}`);
       });
+    } else if (errorCode !== -3) {
+      showStartupFailure(message);
     }
   });
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.webContents.once('did-finish-load', () => {
+    if (!mainWindow.isDestroyed()) mainWindow.show();
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    showStartupFailure(`Renderer process exited (${details.reason}, code ${details.exitCode}).`);
+  });
   if (MAIN_WINDOW_URL) {
     mainWindow.loadURL(MAIN_WINDOW_URL).catch((err) => {
       writeLog({ level: 'warn', message: `Dev server load failed: ${err.message}, falling back to bundled index.html` });
@@ -71,17 +101,13 @@ function createWindow() {
     });
   } else {
     mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')).catch((err) => {
-      writeLog({ level: 'error', message: `Failed to load index.html: ${err.message}` });
+      showStartupFailure(`Failed to load index.html: ${err.message}`);
     });
   }
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http')) shell.openExternal(url);
     return { action: 'deny' };
   });
-}
-
-function send(channel, payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
 // ---------- network discovery ----------
@@ -115,6 +141,7 @@ function tcpPortOpen(host, port, timeoutMs = 900) {
 // agent exposes /api/detect over HTTP when run in agent mode, or we fall back
 // to banner/port heuristics. This is real discovery, not IP guessing.
 async function probeDevice(ip) {
+  if (net.isIP(ip) !== 4) throw new Error('Enter a valid IPv4 address.');
   const ports = [22, 80, 443, 8080];
   const openPorts = [];
   for (const p of ports) {
@@ -146,7 +173,7 @@ async function probeDevice(ip) {
         info.detectedVia = 'agent-api';
         info.model = data.model || data.board_name || null;
         info.manufacturer = data.manufacturer || null;
-        info.hardware_revision = data.hardware_revision || data.board_name || null;
+        info.hardware_revision = data.hardware_revision || null;
         info.cpu_arch = data.cpu_arch || null;
         info.ram_mb = data.ram_mb || null;
         info.flash_free_kb = data.flash_free_kb || null;
@@ -279,30 +306,7 @@ function loadCatalogue() {
   }
 }
 
-function classify(device, catalogue) {
-  // Never select firmware by IP or approximate model alone. Require an exact
-  // manufacturer + model + hardware revision match and a verified status.
-  if (!device || !device.manufacturer || !device.model) {
-    return { matched: false, reason: 'Insufficient device identity (manufacturer/model unknown).' };
-  }
-  const matches = (catalogue.devices || []).filter((d) =>
-    d.manufacturer.toLowerCase() === device.manufacturer.toLowerCase() &&
-    d.model.toLowerCase() === device.model.toLowerCase() &&
-    (!device.hardware_revision || !d.hardware_revision || d.hardware_revision === device.hardware_revision)
-  );
-  if (matches.length === 0) {
-    return { matched: false, reason: 'No exact catalogue match for this manufacturer/model/revision.' };
-  }
-  const dev = matches[0];
-  if (dev.verification_status !== 'verified') {
-    return { matched: false, reason: `Device is ${dev.verification_status}, not verified. Firmware cannot be selected.` };
-  }
-  return { matched: true, device: dev };
-}
-
 // ---------- backup / install ----------
-// Backups use SSH when credentials are provided. Firmware installation remains
-// simulation-only until flashing and post-reboot verification are implemented.
 
 function execSshCommand(ip, remoteCmd, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -318,56 +322,21 @@ function execSshCommand(ip, remoteCmd, opts = {}) {
 }
 
 async function createBackup(ip, opts) {
-  // sysupgrade -b produces a full config backup; -n keeps the current firmware.
-  const cmd = 'sysupgrade -b /tmp/liparouter-backup.tar.gz && cat /tmp/liparouter-backup.tar.gz';
-  // We cannot pipe binary over this abstraction safely; instead create backup
-  // then fetch via scp in the real flow. For the app, we run the command and
-  // report success/failure and instruct the user to scp the artifact.
+  if (net.isIP(ip) !== 4) return { ok: false, error: 'Enter a valid IPv4 address for the router.' };
+  if (!/^[a-zA-Z0-9._-]{1,32}$/.test(opts?.username || 'root')) {
+    return { ok: false, error: 'SSH username contains unsupported characters.' };
+  }
   try {
     const r = await execSshCommand(ip, 'sysupgrade -b /tmp/liparouter-backup.tar.gz', opts);
-    // verify size over ssh
     const chk = await execSshCommand(ip, 'stat -c %s /tmp/liparouter-backup.tar.gz', opts);
-    return { ok: true, sizeBytes: Number(chk.stdout.trim()) || null, note: 'Backup created on device. Use the provided scp/download command to retrieve it.' };
+    return {
+      ok: true,
+      sizeBytes: Number(chk.stdout.trim()) || null,
+      note: 'Router-side archive created at /tmp/liparouter-backup.tar.gz; this build does not download it to this PC.',
+    };
   } catch (e) {
     return { ok: false, error: e.message };
   }
-}
-
-// Simulation is explicitly labelled and never modifies a device.
-function runInstall({ simulate }) {
-  return new Promise((resolve) => {
-    const steps = [
-      { pct: 5, msg: 'Preparing installation (verify image SHA256).' },
-      { pct: 20, msg: 'Backing up original firmware and configuration.' },
-      { pct: 45, msg: 'Flashing firmware image to flash.' },
-      { pct: 75, msg: 'Rebooting router and waiting for agent to come back.' },
-      { pct: 95, msg: 'Verifying installation and applying LipaRouter OS agent.' },
-      { pct: 100, msg: 'Installation complete.' },
-    ];
-    function sendEvent(ev) {
-      const line = writeLog({ level: ev.level || 'info', message: ev.msg });
-      send('install-progress', { ...ev, log: line });
-    }
-
-    if (simulate) {
-      let i = 0;
-      const tick = () => {
-        if (i >= steps.length) {
-          sendEvent({ pct: 100, msg: 'SIMULATED install finished. No device was modified.', level: 'warn' });
-          return resolve({ ok: true, simulated: true });
-        }
-        const s = steps[i++];
-        sendEvent({ pct: s.pct, msg: `[SIMULATED] ${s.msg}` });
-        setTimeout(tick, 600);
-      };
-      tick();
-      return;
-    }
-
-    const error = 'Real firmware installation is not implemented. No device was modified.';
-    sendEvent({ pct: 0, msg: error, level: 'error' });
-    resolve({ ok: false, simulated: false, error });
-  });
 }
 
 function recoveryGuidance(device) {
@@ -403,18 +372,14 @@ ipcMain.handle('backup', async (_e, { ip, opts }) => {
   return createBackup(ip, opts);
 });
 
-ipcMain.handle('install', async (_e, { device, firmware, opts, simulate }) => {
+ipcMain.handle('install', async (_e, { device }) => {
   const cat = loadCatalogue();
   const cls = classify(device, cat);
-  if (!cls.matched && !simulate) {
-    const msg = `Refusing to install: ${cls.reason}`;
-    logMsg(msg, 'error');
-    send('install-progress', { pct: 0, msg, level: 'error' });
-    return { ok: false, reason: cls.reason };
-  }
-  const mode = simulate ? 'simulated' : (cls.matched ? 'real' : 'simulated-fallback');
-  logMsg(`Install start mode=${mode} device=${device.ip} image=${firmware?.name || 'none'}`, 'info');
-  return runInstall({ simulate: mode !== 'real' });
+  const error = cls.matched
+    ? 'Real firmware installation is not implemented. No device was modified.'
+    : `Refusing installation: ${cls.reason}`;
+  logMsg(error, 'error');
+  return { ok: false, error };
 });
 
 ipcMain.handle('logs', async () => {
@@ -438,21 +403,6 @@ ipcMain.handle('system-info', () => ({
   node: process.versions.node,
 }));
 
-ipcMain.handle('pick-file', async () => {
-  const res = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Firmware image', extensions: ['bin', 'img', 'tar.gz', 'gz', 'sysupgrade'] }] });
-  return res.canceled ? null : res.filePaths[0];
-});
-
-ipcMain.handle('sha256-file', async (_e, filePath) => {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('sha256');
-    const stream = fs.createReadStream(filePath);
-    stream.on('data', (c) => hash.update(c));
-    stream.on('end', () => resolve(hash.digest('hex')));
-    stream.on('error', reject);
-  });
-});
-
 function logMsg(message, level = 'info') {
   const line = writeLog({ level, message });
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('log', line);
@@ -465,13 +415,13 @@ app.whenReady().then(() => {
     createWindow();
     writeLog({ level: 'info', message: 'UI initialization complete' });
   } catch (err) {
-    writeLog({ level: 'error', message: `Startup failed: ${err.message}` });
+    showStartupFailure(`Startup failed: ${err.message}`);
   }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 }).catch((err) => {
-  writeLog({ level: 'error', message: `App ready failed: ${err.message}` });
+  showStartupFailure(`App ready failed: ${err.message}`);
 });
 
 app.on('window-all-closed', () => {

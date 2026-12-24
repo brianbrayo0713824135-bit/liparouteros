@@ -13,9 +13,26 @@ interface RouterDetails {
   hardware_model: string;
   manufacturer: string;
   firmware_version: string;
+  firmware_build_id: string;
+  agent_version: string;
+  agent_build_id: string;
   status: string;
   wan_status: string;
   connected_users: number;
+  hardware_revision: string;
+  serial_number: string | null;
+  management_mac: string | null;
+  openwrt_subtarget: string;
+  cpu_percent: string | number | null;
+  memory_total_mb: number | null;
+  memory_used_mb: number | null;
+  storage_total_mb: number | null;
+  storage_used_mb: number | null;
+  uptime_seconds: string | number | null;
+  wan_rx_bytes: string | number | null;
+  wan_tx_bytes: string | number | null;
+  hotspot_sessions: number | null;
+  pppoe_sessions: number | null;
   last_seen_at: string | null;
   config_version: number;
   desired_config: Record<string, unknown>;
@@ -41,6 +58,26 @@ interface SyncDiagnostic {
   items_processed: number;
   error_message: string | null;
   created_at: string;
+}
+
+function formatBytes(value: string | number | null) {
+  if (value === null) return 'Unknown';
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown';
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KiB', 'MiB', 'GiB', 'TiB'];
+  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)) - 1, units.length - 1);
+  return `${(bytes / (1024 ** (unitIndex + 1))).toFixed(2)} ${units[unitIndex]}`;
+}
+
+function formatUptime(value: string | number | null) {
+  if (value === null) return 'Unknown';
+  const seconds = Number(value);
+  if (!Number.isSafeInteger(seconds) || seconds < 0) return 'Unknown';
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${days}d ${hours}h ${minutes}m`;
 }
 
 export default function RouterDetailsPage() {
@@ -112,10 +149,23 @@ export default function RouterDetailsPage() {
               <p>Status: {router.status}</p><p>WAN: {router.wan_status}</p><p>Connected users: {router.connected_users}</p>
               <p>Manufacturer: {router.manufacturer}</p><p>Model: {router.hardware_model}</p><p>Firmware: {router.firmware_version}</p>
               <p>OpenWrt: {router.openwrt_version}</p><p>Target: {router.openwrt_target}</p><p>CPU: {router.cpu_arch}</p>
+              <p>Hardware revision: {router.hardware_revision}</p><p>Subtarget: {router.openwrt_subtarget}</p><p>Serial: {router.serial_number || 'Unknown'}</p>
+              <p>Management MAC: {router.management_mac || 'Unknown'}</p><p>Agent: {router.agent_version} ({router.agent_build_id})</p><p>Firmware build: {router.firmware_build_id}</p>
               <p>RAM: {router.ram_mb ?? 'Unknown'} MB</p><p>Free flash: {router.flash_free_kb ?? 'Unknown'} KB</p>
               <p>Kernel / firewall: {router.kernel_version} / {router.firewall_type}</p>
               <p>Resource profile: {router.resource_profile}</p><p>Config version: {router.config_version}</p>
               <p>Last seen: {router.last_seen_at ? new Date(router.last_seen_at).toLocaleString() : 'Never'}</p>
+            </section>
+
+            <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2 lg:grid-cols-4">
+              <p>CPU: {router.cpu_percent === null ? 'Unknown' : `${Number(router.cpu_percent).toFixed(1)}%`}</p>
+              <p>Memory: {router.memory_used_mb ?? 'Unknown'} / {router.memory_total_mb ?? 'Unknown'} MB</p>
+              <p>Storage: {router.storage_used_mb ?? 'Unknown'} / {router.storage_total_mb ?? 'Unknown'} MB</p>
+              <p>Uptime: {formatUptime(router.uptime_seconds)}</p>
+              <p>WAN received: {formatBytes(router.wan_rx_bytes)}</p>
+              <p>WAN sent: {formatBytes(router.wan_tx_bytes)}</p>
+              <p>Hotspot sessions: {router.hotspot_sessions ?? 'Unknown'}</p>
+              <p>PPPoE sessions: {router.pppoe_sessions ?? 'Unknown'}</p>
             </section>
 
             <form onSubmit={save} className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5">

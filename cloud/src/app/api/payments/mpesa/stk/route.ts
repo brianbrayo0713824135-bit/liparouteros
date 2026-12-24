@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { query } from '@/lib/db';
 import { decryptSecret } from '@/lib/crypto';
 import { fetchDarajaOAuthToken, formatDarajaTimestamp } from '@/lib/daraja';
+import { getSessionFromCookies } from '@/lib/auth';
 
 const stkSchema = z.object({
-  organization_id: z.string().uuid(),
   configuration_id: z.string().uuid(),
   phone: z.string().regex(/^254\d{9}$/, 'Phone must be in format 2547XXXXXXXX'),
   amount_ksh: z.number().int().min(1).max(150000),
@@ -24,6 +24,8 @@ const stkSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const parsed = stkSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid STK Push request', issues: parsed.error.issues }, { status: 400 });
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
       `SELECT id, environment, transaction_type, shortcode, consumer_key_enc, consumer_secret_enc, passkey_enc
        FROM mpesa_configurations
        WHERE id = $1 AND organization_id = $2 AND is_active = true`,
-      [d.configuration_id, d.organization_id]
+      [d.configuration_id, session.organizationId]
     );
     if (!cfgRes.rowCount) {
       return NextResponse.json({ error: 'Active Daraja configuration not found for this organization' }, { status: 404 });
@@ -46,6 +48,50 @@ export async function POST(req: NextRequest) {
         { error: 'Production STK Push requires explicit confirmation (confirm_production: true).' },
         { status: 400 }
       );
+    }
+
+    if (d.customer_id && !d.package_id && !d.voucher_id) {
+      return NextResponse.json({ error: 'A package or voucher is required when paying for a customer.' }, { status: 400 });
+    }
+    if (d.customer_id) {
+      const customer = await query(
+        'SELECT id FROM customers WHERE id = $1 AND organization_id = $2',
+        [d.customer_id, session.organizationId]
+      );
+      if (!customer.rowCount) {
+        return NextResponse.json({ error: 'Customer not found in this organization.' }, { status: 404 });
+      }
+    }
+    if (d.package_id) {
+      const pkg = await query<{ price_ksh: string; is_active: boolean }>(
+        'SELECT price_ksh, is_active FROM packages WHERE id = $1 AND organization_id = $2',
+        [d.package_id, session.organizationId]
+      );
+      if (!pkg.rowCount) return NextResponse.json({ error: 'Package not found in this organization.' }, { status: 404 });
+      if (!pkg.rows[0].is_active) return NextResponse.json({ error: 'Package is inactive.' }, { status: 409 });
+      if (Number(pkg.rows[0].price_ksh) !== d.amount_ksh) {
+        return NextResponse.json({ error: 'Payment amount does not match the selected package price.' }, { status: 400 });
+      }
+    }
+    if (d.voucher_id) {
+      const voucher = await query<{ price_ksh: string; status: string; package_id: string; sold_at: Date | null }>(
+        `SELECT price_ksh, status, package_id, sold_at
+         FROM vouchers WHERE id = $1 AND organization_id = $2`,
+        [d.voucher_id, session.organizationId]
+      );
+      if (!voucher.rowCount) return NextResponse.json({ error: 'Voucher not found in this organization.' }, { status: 404 });
+      if (voucher.rows[0].status !== 'unused') {
+        return NextResponse.json({ error: 'Voucher is not available for payment.' }, { status: 409 });
+      }
+      if (voucher.rows[0].sold_at) {
+        return NextResponse.json({ error: 'Voucher has already been sold or paid for.' }, { status: 409 });
+      }
+      if (Number(voucher.rows[0].price_ksh) !== d.amount_ksh) {
+        return NextResponse.json({ error: 'Payment amount does not match the voucher price.' }, { status: 400 });
+      }
+      if (d.package_id && d.package_id !== voucher.rows[0].package_id) {
+        return NextResponse.json({ error: 'Voucher and package do not match.' }, { status: 400 });
+      }
     }
 
     const consumerKey = decryptSecret(cfg.consumer_key_enc);
@@ -61,8 +107,11 @@ export async function POST(req: NextRequest) {
     const password = Buffer.from(`${cfg.shortcode}${passkey}${timestamp}`).toString('base64');
     const baseUrl =
       cfg.environment === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
-    const callbackUrl =
-      process.env.MPESA_CALLBACK_URL || 'https://liparouteros.ispflow.co.ke/api/payments/mpesa/callback';
+    const callbackUrl = process.env.MPESA_CALLBACK_URL
+      || `${process.env.NEXT_PUBLIC_APP_URL || 'https://liparouteros.ispflow.co.ke'}/api/payments/mpesa/callback`;
+    if (!callbackUrl.startsWith('https://')) {
+      return NextResponse.json({ error: 'M-Pesa callback URL must use HTTPS.' }, { status: 500 });
+    }
 
     const stkRes = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
       method: 'POST',
@@ -101,14 +150,15 @@ export async function POST(req: NextRequest) {
 
     await query(
       `INSERT INTO payments (
-        organization_id, customer_id, package_id, voucher_id, provider,
+        organization_id, customer_id, package_id, voucher_id, mpesa_configuration_id, provider,
         phone, amount_ksh, status, checkout_request_id
-      ) VALUES ($1,$2,$3,$4,'mpesa',$5,$6,'pending',$7)`,
+      ) VALUES ($1,$2,$3,$4,$5,'mpesa',$6,$7,'pending',$8)`,
       [
-        d.organization_id,
+        session.organizationId,
         d.customer_id ?? null,
         d.package_id ?? null,
         d.voucher_id ?? null,
+        cfg.id,
         d.phone,
         d.amount_ksh,
         stkData.CheckoutRequestID,

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     `SELECT r.id AS router_id, r.organization_id, c.secret_hash
      FROM routers r
      JOIN router_credentials c ON c.router_id = r.id AND c.is_active = true
-     WHERE r.router_uid = $1`,
+     WHERE r.router_uid = $1 AND r.pairing_status = 'paired'`,
     [body.router_uid]
   );
   const credential = credentials.rows.find((row) => safeCompare(hashRouterSecret(token), row.secret_hash));
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   try {
     await client.query('BEGIN');
     const voucherResult = await client.query(
-      `SELECT v.id, v.status, v.expires_at, v.organization_id, v.package_id,
+      `SELECT v.id, v.status, v.sold_at, v.expires_at, v.organization_id, v.package_id,
               p.duration_minutes, p.download_kbps, p.upload_kbps, p.service_type
        FROM vouchers v
        JOIN packages p ON p.id = v.package_id AND p.organization_id = v.organization_id
@@ -49,6 +49,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Voucher not found' }, { status: 404 });
     }
     const voucher = voucherResult.rows[0];
+    if (!voucher.sold_at) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ error: 'Voucher has not been sold or paid for.' }, { status: 409 });
+    }
     if (voucher.service_type !== 'hotspot') {
       await client.query('ROLLBACK');
       return NextResponse.json({ error: 'This voucher is not valid for hotspot redemption.' }, { status: 409 });

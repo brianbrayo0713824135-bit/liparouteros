@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
   constructor(props: { children: React.ReactNode }) {
@@ -44,8 +44,6 @@ type Device = {
 
 type Catalogue = { devices: any[]; error?: string };
 
-type LogEntry = { pct: number; msg: string; level: string; log?: string };
-
 const NAV = [
   { id: 'discover', label: 'Router Discovery', ico: '◎' },
   { id: 'device', label: 'Device Information', ico: '◍' },
@@ -62,10 +60,6 @@ function App() {
   const [selected, setSelected] = useState<Device | null>(null);
   const [scanning, setScanning] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
-  const [progress, setProgress] = useState<LogEntry | null>(null);
-  const [installing, setInstalling] = useState(false);
-  const [imagePath, setImagePath] = useState<string | null>(null);
-  const [imageSha, setImageSha] = useState<string | null>(null);
   const [ssh, setSsh] = useState({ username: 'root', port: 22, privateKeyPath: '' });
   const [recovery, setRecovery] = useState<any>(null);
   const [sysInfo, setSysInfo] = useState<any>(null);
@@ -85,15 +79,10 @@ function App() {
 
   useEffect(() => {
     if (!lipaMissing) {
-      window.lipa?.systemInfo?.().then(setSysInfo).catch(() => {});
-      window.lipa?.catalogue?.().then(setCatalogue).catch(() => {});
-      const off = window.lipa?.onInstallProgress?.((p: LogEntry) => {
-        setProgress(p);
-        if (p.log) setLogs((prev) => [...prev, p.log as string].slice(-400));
-      });
-      return () => { if (typeof off === 'function') off(); };
+      window.lipa.systemInfo().then(setSysInfo).catch((e) => appendLog(`System information error: ${e?.message || e}`, 'error'));
+      window.lipa.catalogue().then(setCatalogue).catch((e) => appendLog(`Catalogue error: ${e?.message || e}`, 'error'));
     }
-  }, [lipaMissing]);
+  }, [lipaMissing, appendLog]);
 
   const scan = useCallback(async () => {
     setScanning(true);
@@ -124,19 +113,6 @@ function App() {
     }
   }, []);
 
-  const pickImage = useCallback(async () => {
-    const p = await window.lipa.pickFile();
-    if (!p) return;
-    setImagePath(p);
-    setImageSha(null);
-    appendLog(`Selected image: ${p}`);
-    try {
-      const sha = await window.lipa.sha256File(p);
-      setImageSha(sha);
-      appendLog(`SHA256: ${sha}`);
-    } catch (e: any) { appendLog(`SHA256 error: ${e?.message}`); }
-  }, [appendLog]);
-
   const runBackup = useCallback(async () => {
     if (!selected) return;
     appendLog(`Requesting backup of ${selected.ip}...`);
@@ -147,23 +123,6 @@ function App() {
     } catch (e: any) { appendLog(`Backup error: ${e?.message}`, 'error'); }
   }, [selected, ssh, appendLog]);
 
-  const runInstall = useCallback(async () => {
-    if (!selected) return;
-    setInstalling(true);
-    setProgress({ pct: 0, msg: 'Starting SIMULATED install (no device will be modified).', level: 'info' });
-    try {
-      const r = await window.lipa.install({
-        device: selected,
-        firmware: imagePath ? { name: imagePath, sha256: imageSha } : null,
-        opts: { username: ssh.username, port: ssh.port, privateKeyPath: ssh.privateKeyPath || undefined },
-        simulate: true,
-      });
-      appendLog(`Install result: ${r.ok ? 'OK' : 'FAILED'} ${r.simulated ? '(simulated)' : ''} ${r.reason || ''}`, r.ok ? 'ok' : 'error');
-      if (!r.ok && r.reason) appendLog(r.reason, 'error');
-    } catch (e: any) { appendLog(`Install error: ${e?.message}`, 'error'); }
-    finally { setInstalling(false); }
-  }, [selected, imagePath, imageSha, ssh, appendLog]);
-
   const loadLogs = useCallback(async () => {
     try {
       const files = await window.lipa.logs();
@@ -171,8 +130,10 @@ function App() {
         const tail = await window.lipa.logTail(files[0]);
         setLogs(tail.split('\n').filter(Boolean));
       }
-    } catch { /* ignore */ }
-  }, []);
+    } catch (e: any) {
+      appendLog(`Could not load diagnostic logs: ${e?.message || e}`, 'error');
+    }
+  }, [appendLog]);
 
   const selectedClass = selected?.classification;
   const verifiedDevice = selectedClass?.matched ? selectedClass.device : null;
@@ -218,10 +179,10 @@ function App() {
         <header className="topbar">
           <div>
             <h1>{NAV.find((n) => n.id === tab)?.label}</h1>
-            <div className="sub">LipaRouter OS — verified-device installer</div>
+            <div className="sub">LipaRouter OS — router discovery and safety checks</div>
           </div>
           <div className="right">
-            <span className="badge warn">SIMULATED MODE</span>
+            <span className="badge warn">NO APPROVED FIRMWARE RELEASE</span>
           </div>
         </header>
 
@@ -349,10 +310,9 @@ function App() {
           {tab === 'firmware' && (
             <div className="stack">
               <div className="card">
-                <h2>Device-specific firmware catalogue</h2>
+                <h2>Device compatibility catalogue</h2>
                 <p className="hint">
-                  Backed by verified release metadata. A firmware is only selectable when the detected device matches manufacturer + model + hardware revision exactly and is marked <strong>verified</strong>.
-                  Approvals are never based on IP address or approximate model.
+                  Profiles under investigation are shown for transparency only. None is installable until its exact hardware revision and firmware image pass physical validation and release approval.
                 </p>
                 {!catalogue && <p className="muted small">Loading catalogue…</p>}
                 {catalogue?.error && <p className="danger-text small">{catalogue.error}</p>}
@@ -361,7 +321,7 @@ function App() {
               {catalogue?.devices?.length ? (
                 <div className="card">
                   <table>
-                    <thead><tr><th>Manufacturer</th><th>Model</th><th>HW rev</th><th>Target</th><th>Flash</th><th>RAM</th><th>Release</th><th>Profile</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Manufacturer</th><th>Model</th><th>HW rev</th><th>Target</th><th>Flash</th><th>RAM</th><th>Candidate release</th><th>Profile</th><th>Status</th></tr></thead>
                     <tbody>
                       {catalogue.devices.map((d: any, i: number) => (
                         <tr key={i}>
@@ -390,8 +350,8 @@ function App() {
                 <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
                   <li>Unverified devices are rejected for flashing.</li>
                   <li>Firmware is matched on exact identity, not IP or partial model.</li>
-                  <li>No image is flashed without a backup/recovery path and explicit confirmation.</li>
-                  <li>Simulated runs never modify hardware.</li>
+                  <li>No image is currently approved for installation.</li>
+                  <li>This build never simulates flashing or reports an installation as successful.</li>
                 </ul>
               </div>
             </div>
@@ -400,8 +360,8 @@ function App() {
           {tab === 'backup' && (
             <div className="stack">
               <div className="card">
-                <h2>Backup original firmware & configuration</h2>
-                <p className="hint">Creates a full configuration backup with the router's <code>sysupgrade -b</code> when SSH access is available. Never flash without a backup or documented recovery.</p>
+                <h2>Router-side configuration archive</h2>
+                <p className="hint">Creates an OpenWrt configuration archive at <code>/tmp/liparouter-backup.tar.gz</code> using SSH. This build does not download the archive to this PC or back up firmware partitions.</p>
                 <div className="grid cols-2">
                   <div className="field">
                     <label>Router IP</label>
@@ -423,7 +383,7 @@ function App() {
                   </div>
                 </div>
                 <div className="row" style={{ marginTop: 12 }}>
-                  <button className="primary" onClick={runBackup} disabled={!selected}>Create backup</button>
+                  <button className="primary" onClick={runBackup} disabled={!selected}>Create router-side archive</button>
                 </div>
                 {recovery && <div className="divider" />}
                 {recovery && (
@@ -440,40 +400,10 @@ function App() {
             <div className="stack">
               <div className="card">
                 <h2>Installation</h2>
-                <p className="hint">Installation is simulation-only in this release. No router will be modified.</p>
-
-                <div className="grid cols-2">
-                  <div className="field">
-                    <label>Target device</label>
-                    <input className="mono" value={selected ? `${selected.ip} (${selected.model || 'unknown'})` : ''} placeholder="Select a device first" readOnly />
-                  </div>
-                  <div className="field">
-                    <label>Firmware image</label>
-                    <div className="row">
-                      <input className="mono" value={imagePath || ''} placeholder="No image selected" readOnly />
-                      <button className="small" onClick={pickImage}>Browse…</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row" style={{ marginTop: 12 }}>
-                  <button className="primary" onClick={runInstall} disabled={installing || !selected}>
-                    {installing ? 'Working…' : 'Run Simulated Install'}
-                  </button>
-                  {imageSha && <span className="tiny muted mono">SHA256 {imageSha.slice(0, 16)}…</span>}
-                </div>
-
-                {progress && (
-                  <div style={{ marginTop: 16 }}>
-                    <div className="row between">
-                      <span className="small">{progress.msg}</span>
-                      <span className="tiny muted">{progress.pct}%</span>
-                    </div>
-                    <div className="progress" style={{ marginTop: 8 }}>
-                      <div style={{ width: `${progress.pct}%` }} />
-                    </div>
-                  </div>
-                )}
+                <p className="hint">Firmware installation is disabled. No exact device profile has passed physical validation, no signed firmware release is approved, and real flashing plus reboot verification are not implemented.</p>
+                <button className="primary" disabled title="No approved firmware release or real installation workflow is available.">
+                  Installation unavailable
+                </button>
               </div>
 
               <div className="card">

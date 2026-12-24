@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
     }
     const res = await query(
       `SELECT v.*, p.name AS package_name, p.download_kbps, p.upload_kbps, p.duration_minutes
-       FROM vouchers v JOIN packages p ON p.id = v.package_id
+       FROM vouchers v
+       JOIN packages p ON p.id = v.package_id AND p.organization_id = v.organization_id
        ${where} ORDER BY v.created_at DESC LIMIT 500`,
       params
     );

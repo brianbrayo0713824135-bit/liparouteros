@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { query } from '@/lib/db';
 import { decryptSecret } from '@/lib/crypto';
 import { fetchDarajaOAuthToken } from '@/lib/daraja';
+import { getSessionFromCookies } from '@/lib/auth';
 
 const testSchema = z.object({
-  organization_id: z.string().uuid(),
   configuration_id: z.string().uuid(),
 });
 
@@ -15,16 +15,18 @@ const testSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const parsed = testSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid request', issues: parsed.error.issues }, { status: 400 });
     }
-    const { organization_id, configuration_id } = parsed.data;
+    const { configuration_id } = parsed.data;
     const res = await query(
       `SELECT id, environment, consumer_key_enc, consumer_secret_enc
        FROM mpesa_configurations
        WHERE id = $1 AND organization_id = $2`,
-      [configuration_id, organization_id]
+      [configuration_id, session.organizationId]
     );
     if (!res.rowCount) {
       return NextResponse.json({ error: 'Configuration not found for this organization' }, { status: 404 });

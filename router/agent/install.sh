@@ -36,16 +36,41 @@ if [ "$DRY_RUN" = "1" ]; then
 fi
 
 # Safe backup of existing UCI configs
-mkdir -p "$BACKUP_DIR" /etc/liparouter /usr/libexec/liparouter /tmp/liparouter
+mkdir -p "$BACKUP_DIR" /etc/liparouter /usr/libexec/liparouter /etc/init.d /tmp/liparouter
 for cfg in network wireless firewall dhcp opennds; do
   [ -f "/etc/config/$cfg" ] && cp "/etc/config/$cfg" "$BACKUP_DIR/$cfg"
 done
 echo "[LipaRouter OS] Backed up existing UCI configs to $BACKUP_DIR"
 
-# Install portable agent files
+# Persist a router-local identity before enabling the agent.
+if [ ! -s /etc/liparouter/device-id ]; then
+  if [ ! -r /proc/sys/kernel/random/uuid ]; then
+    echo "[LipaRouter OS] ERROR: Kernel UUID source is unavailable; cannot create a persistent device identity." >&2
+    exit 1
+  fi
+  cat /proc/sys/kernel/random/uuid > /etc/liparouter/device-id
+  chmod 600 /etc/liparouter/device-id
+fi
+
+if [ -n "${LIPAROUTER_PAIRING_CODE:-}" ]; then
+  if ! printf '%s' "$LIPAROUTER_PAIRING_CODE" | grep -Eiq '^[a-f0-9]{24}$'; then
+    echo "[LipaRouter OS] ERROR: Pairing code must be the 24-character code shown in the ISP dashboard." >&2
+    exit 1
+  fi
+  printf '%s' "$LIPAROUTER_PAIRING_CODE" | tr '[:lower:]' '[:upper:]' > /etc/liparouter/pairing-code
+  chmod 600 /etc/liparouter/pairing-code
+fi
+
+# Install the agent and its supervised boot service.
 cp "${SCRIPT_DIR}/detect.sh" /usr/libexec/liparouter/detect.sh
 cp "${SCRIPT_DIR}/liparouter.uc" /usr/libexec/liparouter/liparouter.uc
 cp "${SCRIPT_DIR}/sync.sh" /usr/libexec/liparouter/sync.sh
-chmod 755 /usr/libexec/liparouter/detect.sh /usr/libexec/liparouter/liparouter.uc /usr/libexec/liparouter/sync.sh
+cp "${SCRIPT_DIR}/daemon.sh" /usr/libexec/liparouter/daemon.sh
+cp "${SCRIPT_DIR}/init.d/liparouter-sync" /etc/init.d/liparouter-sync
+printf '%s\n' "0.3.0" > /etc/liparouter/version
+chmod 755 /usr/libexec/liparouter/detect.sh /usr/libexec/liparouter/liparouter.uc \
+  /usr/libexec/liparouter/sync.sh /usr/libexec/liparouter/daemon.sh /etc/init.d/liparouter-sync
+/etc/init.d/liparouter-sync enable
+/etc/init.d/liparouter-sync start
 
 echo "[LipaRouter OS] Agent installed (profile=$PROFILE). Existing network/ISP configs were NOT modified."
