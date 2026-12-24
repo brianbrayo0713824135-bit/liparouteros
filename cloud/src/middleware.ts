@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifySession } from '@/lib/auth';
 
-const PUBLIC_PATHS = ['/', '/login', '/register', '/features', '/how-it-works', '/pricing', '/supported-routers', '/documentation', '/downloads'];
+const PUBLIC_PATHS = ['/', '/login', '/register', '/features', '/how-it-works', '/pricing', '/supported-routers', '/documentation', '/downloads', '/downloads/installer'];
 const PUBLIC_PREFIXES = ['/api/auth/', '/api/health', '/_next/', '/favicon.ico'];
 
 export function middleware(req: NextRequest) {
