@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { query } from '@/lib/db';
+import { getSessionFromCookies } from '@/lib/auth';
 
 const packageSchema = z.object({
   organization_id: z.string().uuid(),
@@ -16,9 +17,15 @@ const packageSchema = z.object({
   is_active: z.boolean().default(true),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const res = await query('SELECT * FROM packages ORDER BY price_ksh ASC, created_at DESC');
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const orgId = req.nextUrl.searchParams.get('organization_id') || session.organizationId;
+    if (orgId !== session.organizationId && session.role !== 'platform_owner') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const res = await query('SELECT * FROM packages WHERE organization_id = $1 ORDER BY price_ksh ASC, created_at DESC', [orgId]);
     return NextResponse.json({ packages: res.rows });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
@@ -27,11 +34,16 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const parsed = packageSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid package data', issues: parsed.error.issues }, { status: 400 });
     }
     const p = parsed.data;
+    if (p.organization_id !== session.organizationId && session.role !== 'platform_owner') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const res = await query(
       `INSERT INTO packages (
         organization_id, name, price_ksh, download_kbps, upload_kbps,

@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { getSessionFromCookies } from '@/lib/auth';
 
 export async function GET() {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const orgId = session.organizationId;
+
     const [incomeRes, custRes, routerRes, txRes, chartRes] = await Promise.all([
       query<{
         today: string;
@@ -18,36 +23,39 @@ export async function GET() {
           COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', now()) THEN amount_ksh ELSE 0 END), 0)::text AS monthly,
           COALESCE(SUM(amount_ksh), 0)::text AS total
         FROM transactions
-        WHERE tx_type = 'sale'
-      `),
+        WHERE organization_id = $1 AND tx_type = 'sale'
+      `, [orgId]),
       query<{ active: string; expired: string; online: string }>(`
         SELECT
           COUNT(*) FILTER (WHERE status = 'active')::text AS active,
           COUNT(*) FILTER (WHERE status = 'expired')::text AS expired,
-          (SELECT COUNT(DISTINCT mac_address) FROM sessions WHERE status = 'active')::text AS online
+          (SELECT COUNT(DISTINCT mac_address) FROM sessions WHERE organization_id = $1 AND status = 'active')::text AS online
         FROM customers
-      `),
+        WHERE organization_id = $1
+      `, [orgId]),
       query<{ active_routers: string; total_routers: string }>(`
         SELECT
           COUNT(*) FILTER (WHERE status = 'online')::text AS active_routers,
           COUNT(*)::text AS total_routers
         FROM routers
-      `),
+        WHERE organization_id = $1
+      `, [orgId]),
       query(`
         SELECT id, reference, tx_type, amount_ksh, description, created_at
         FROM transactions
+        WHERE organization_id = $1
         ORDER BY created_at DESC
         LIMIT 10
-      `),
+      `, [orgId]),
       query<{ day: string; revenue: string }>(`
         SELECT
           to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day,
           COALESCE(SUM(amount_ksh), 0)::text AS revenue
         FROM transactions
-        WHERE tx_type = 'sale' AND created_at >= now() - interval '14 days'
+        WHERE organization_id = $1 AND tx_type = 'sale' AND created_at >= now() - interval '14 days'
         GROUP BY 1
         ORDER BY 1 ASC
-      `),
+      `, [orgId]),
     ]);
 
     return NextResponse.json({

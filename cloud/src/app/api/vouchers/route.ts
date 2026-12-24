@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { query } from '@/lib/db';
 import { generateVoucherCode } from '@/lib/security';
+import { getSessionFromCookies } from '@/lib/auth';
 
 const bulkSchema = z.object({
   organization_id: z.string().uuid(),
@@ -13,18 +14,25 @@ const bulkSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const orgId = req.nextUrl.searchParams.get('organization_id') || session.organizationId;
+    if (orgId !== session.organizationId && session.role !== 'platform_owner') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const status = req.nextUrl.searchParams.get('status');
     const res = status
       ? await query(
           `SELECT v.*, p.name AS package_name, p.download_kbps, p.upload_kbps, p.duration_minutes
            FROM vouchers v JOIN packages p ON p.id = v.package_id
-           WHERE v.status = $1 ORDER BY v.created_at DESC LIMIT 200`,
-          [status]
+           WHERE v.organization_id = $1 AND v.status = $2 ORDER BY v.created_at DESC LIMIT 200`,
+          [orgId, status]
         )
       : await query(
           `SELECT v.*, p.name AS package_name, p.download_kbps, p.upload_kbps, p.duration_minutes
            FROM vouchers v JOIN packages p ON p.id = v.package_id
-           ORDER BY v.created_at DESC LIMIT 200`
+           WHERE v.organization_id = $1 ORDER BY v.created_at DESC LIMIT 200`,
+          [orgId]
         );
     return NextResponse.json({ vouchers: res.rows });
   } catch (err) {
@@ -34,11 +42,16 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const parsed = bulkSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid request', issues: parsed.error.issues }, { status: 400 });
     }
     const { organization_id, package_id, count, code_length, batch_label } = parsed.data;
+    if (organization_id !== session.organizationId && session.role !== 'platform_owner') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const pkgRes = await query<{ price_ksh: string }>(
       'SELECT price_ksh FROM packages WHERE id = $1 AND organization_id = $2',
       [package_id, organization_id]
