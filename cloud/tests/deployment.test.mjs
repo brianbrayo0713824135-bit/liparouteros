@@ -23,3 +23,10 @@ test('unverified devices do not claim verified status', () => {
     assert.notEqual(dev.verification_status, 'verified', `${dev.model} must not be marked verified without physical hardware testing`);
   }
 });
+
+test('Vercel ignores only the root installer artifacts', () => {
+  const ignorePath = new URL('../../.vercelignore', import.meta.url);
+  const patterns = readFileSync(ignorePath, 'utf8').split(/\r?\n/);
+  assert.ok(patterns.includes('/installer/'));
+  assert.ok(!patterns.includes('installer/'));
+});
