@@ -4,17 +4,31 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
+const MIGRATIONS = [
+  'db/schema.sql',
+  'db/migrations/002_universal_hardware.sql',
+  'db/migrations/003_mpesa_daraja.sql',
+];
+
 async function main() {
   if (!process.env.DATABASE_URL) {
     console.error('Missing DATABASE_URL');
     process.exit(1);
   }
-  const schemaPath = resolve(process.cwd(), 'db/schema.sql');
-  const sql = readFileSync(schemaPath, 'utf8');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+  });
   try {
-    await pool.query(sql);
-    console.log('Migration applied successfully from db/schema.sql');
+    for (const rel of MIGRATIONS) {
+      const sql = readFileSync(resolve(process.cwd(), rel), 'utf8');
+      await pool.query(sql);
+      console.log(`APPLIED: ${rel}`);
+    }
+    const res = await pool.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
+    );
+    console.log(`TABLES (${res.rows.length}): ${res.rows.map((r) => r.table_name).join(', ')}`);
   } finally {
     await pool.end();
   }
