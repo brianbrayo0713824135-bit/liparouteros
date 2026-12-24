@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { Download, ShieldCheck, Monitor, HardDrive } from 'lucide-react';
 
 const RELEASE = {
-  version: '1.0.1',
-  filename: 'LipaRouter-OS-Installer-v1.0.1.zip',
-  size: '46.8 MB',
-  sha256: 'B3C544D4E5CEB293B7DB8A53B27513AA288E69A3CCD08A2C7C18CF29A839DBC8',
-  downloadUrl: 'https://github.com/brianbrayo0713824135-bit/liparouteros/releases/download/v1.0.0/LipaRouter-OS-Installer-v1.0.1.zip',
-  releaseNotes: 'Complete application image (ZIP). Extract the archive, then run LipaRouter-OS-Installer.exe from the extracted folder. Includes the launcher, application config, and bundled Java runtime. Dry-run build: network adapter discovery, router discovery, hardware compatibility check, local authentication, safe installation dry-run, verification, and cloud pairing workflow. No firmware is flashed in this build.',
+  version: '2.0.0',
+  filename: 'LipaRouter OS Installer Setup 2.0.0.exe',
+  size: '166.6 MB',
+  sha256: 'EB5FB38120826757D211559BBBA3F187C2770927BCF331E17C99DE055FF48FD4',
+  downloadUrl: 'https://github.com/brianbrayo0713824135-bit/liparouteros/releases/download/v2.0.0/LipaRouter-OS-Installer-Setup-2.0.0.exe',
+  releaseNotes: 'Professional Electron-based Windows desktop installer. Modern interface with router discovery, device information, firmware catalogue, backup & recovery, installation progress with real device responses, logs & diagnostics. Verified-device only: no firmware is selected by IP or approximate model. Simulated and real modes are clearly distinguished. Cloud sign-in and router pairing supported.',
   windowsVersions: 'Windows 10 / 11 (64-bit)',
 };
 
@@ -64,11 +64,10 @@ export default function DownloadsPage() {
             <h3 className="text-sm font-semibold text-slate-200">Installation instructions</h3>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-400">
               <li>Download {RELEASE.filename} ({RELEASE.size}).</li>
-              <li>Extract the ZIP archive to a folder (e.g. C:\LipaRouter-Installer).</li>
-              <li>Open the extracted folder and run LipaRouter-OS-Installer.exe.</li>
+              <li>Run the installer and follow the wizard (adapter discovery → router discovery → hardware check → authentication → installation → pairing).</li>
               <li>Allow through Windows SmartScreen if prompted (unsigned build).</li>
-              <li>Follow the wizard: adapter discovery → router discovery → hardware check → authentication → dry-run → pairing.</li>
-              <li>No firmware is flashed in this build. Use a dedicated compatible test router for real installation.</li>
+              <li>Verify the SHA256 checksum after download.</li>
+              <li>No firmware is flashed without verification; simulated mode is clearly labelled.</li>
             </ol>
           </div>
 

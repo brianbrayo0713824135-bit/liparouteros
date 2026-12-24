@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "note": "Targets listed here are under investigation. None are marked verified until tested on physical hardware.",
+  "profiles": {
+    "LITE": { "min_ram_mb": 32, "min_flash_free_kb": 1024, "description": "Minimal agent, local voucher cache, outbound HTTPS sync, basic portal" },
+    "STANDARD": { "min_ram_mb": 128, "min_flash_free_kb": 8192, "description": "Full openNDS integration, extended session tracking, larger cache" },
+    "ADVANCED": { "min_ram_mb": 256, "min_flash_free_kb": 32768, "description": "Multi-WAN ready, advanced monitoring, optional local services" }
+  },
+  "targets": [
+    { "target": "ramips/mt76x8", "architecture": "mipsel_24kc", "status": "investigate", "recommended_profile": "LITE", "notes": "Common budget routers (e.g., TL-MR3420 V5, 64MB/8MB). Tight flash; ImageBuilder recommended." },
+    { "target": "ramips/mt7621", "architecture": "mipsel_24kc", "status": "investigate", "recommended_profile": "STANDARD", "notes": "Dual-core MIPS routers, typically 128MB–256MB RAM." },
+    { "target": "mediatek/filogic", "architecture": "aarch64_cortex-a53", "status": "investigate", "recommended_profile": "ADVANCED", "notes": "Modern Wi-Fi 6 routers with generous RAM and flash." },
+    { "target": "ath79/generic", "architecture": "mips_24kc", "status": "investigate", "recommended_profile": "LITE", "notes": "Legacy Atheros devices; verify flash size per model." },
+    { "target": "ipq40xx/generic", "architecture": "arm_cortex-a7_neon-vfpv4", "status": "investigate", "recommended_profile": "STANDARD", "notes": "Qualcomm IPQ40xx routers." },
+    { "target": "ipq806x/generic", "architecture": "arm_cortex-a15_neon-vfpv4", "status": "investigate", "recommended_profile": "ADVANCED", "notes": "High-performance Qualcomm IPQ806x routers." },
+    { "target": "x86/64", "architecture": "x86_64", "status": "investigate", "recommended_profile": "ADVANCED", "notes": "Virtual machines, mini-PCs, and ISP gateway appliances." }
+  ]
+}
