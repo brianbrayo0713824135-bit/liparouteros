@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { cookies } from 'next/headers';
 
 const COOKIE_NAME = 'liparouter_session';
@@ -19,42 +18,50 @@ function getSecret(): string {
   return secret;
 }
 
-export function signSession(payload: Omit<SessionPayload, 'exp'>, ttlSeconds = 60 * 60 * 24 * 7): string {
+async function hmacSha256(secret: string, data: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  // base64url encode
+  const bytes = new Uint8Array(sig);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function signSession(payload: Omit<SessionPayload, 'exp'>, ttlSeconds = 60 * 60 * 24 * 7): Promise<string> {
   const full: SessionPayload = {
     ...payload,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
-  const body = Buffer.from(JSON.stringify(full)).toString('base64url');
-  const sig = crypto.createHmac('sha256', getSecret()).update(body).digest('base64url');
+  const body = btoa(JSON.stringify(full)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const sig = await hmacSha256(getSecret(), body);
   return `${body}.${sig}`;
 }
 
-export function verifySession(token: string | undefined): SessionPayload | null {
+export async function verifySession(token: string | undefined): Promise<SessionPayload | null> {
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
   try {
-    const secret = getSecret();
-    const expected = crypto.createHmac('sha256', secret).update(body).digest('base64url');
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expected);
-    if (a.length !== b.length) {
-      console.log('[diag] verifySession sig length mismatch:', a.length, 'vs', b.length);
-      return null;
-    }
-    if (!crypto.timingSafeEqual(a, b)) {
-      console.log('[diag] verifySession signature mismatch');
-      return null;
-    }
-    const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as SessionPayload;
-    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) {
-      console.log('[diag] verifySession expired:', data.exp, 'now:', Math.floor(Date.now() / 1000));
-      return null;
-    }
+    const expected = await hmacSha256(getSecret(), body);
+    if (sig.length !== expected.length) return null;
+    // constant-time compare
+    let diff = 0;
+    for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i);
+    if (diff !== 0) return null;
+    const padded = body + '='.repeat((4 - (body.length % 4)) % 4);
+    const data = JSON.parse(atob(padded.replace(/-/g, '+').replace(/_/g, '/'))) as SessionPayload;
+    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
     return data;
-  } catch (e) {
-    console.log('[diag] verifySession error:', (e as Error).message);
+  } catch {
     return null;
   }
 }
@@ -62,7 +69,6 @@ export function verifySession(token: string | undefined): SessionPayload | null 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const jar = await cookies();
   let token = jar.get(COOKIE_NAME)?.value;
-  // Fallback: read directly from request headers if cookies() returns nothing
   if (!token) {
     try {
       const { headers } = await import('next/headers');
@@ -72,7 +78,6 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
       if (match) token = decodeURIComponent(match[1]);
     } catch { /* ignore */ }
   }
-  console.log('[diag] getSessionFromCookies cookie present:', !!token, 'length:', token?.length ?? 0);
   return verifySession(token);
 }
 

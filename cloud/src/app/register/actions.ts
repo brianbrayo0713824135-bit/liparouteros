@@ -78,7 +78,7 @@ export async function registerAction(formData: FormData) {
     client.release();
   }
 
-  const token = signSession({
+  const token = await signSession({
     userId: adminId,
     organizationId: orgId,
     email: normalizedEmail,

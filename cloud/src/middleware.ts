@@ -5,15 +5,15 @@ import { verifySession } from '@/lib/auth';
 const PUBLIC_PATHS = ['/', '/login', '/register', '/features', '/how-it-works', '/pricing', '/supported-routers', '/documentation', '/downloads', '/downloads/installer'];
 const PUBLIC_PREFIXES = ['/api/auth/', '/api/health', '/_next/', '/favicon.ico'];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) return NextResponse.next();
 
   const token = req.cookies.get('liparouter_session')?.value;
-  const session = verifySession(token);
-  console.log('[diag] middleware pathname:', pathname, 'token present:', !!token, 'session valid:', !!session, 'secret len:', (process.env.SESSION_SECRET || '').length);
+  const session = await verifySession(token);
+  console.log('[diag] middleware pathname:', pathname, 'token present:', !!token, 'session valid:', !!session, 'role:', session?.role);
 
   if (!session) {
     if (pathname.startsWith('/api/')) {

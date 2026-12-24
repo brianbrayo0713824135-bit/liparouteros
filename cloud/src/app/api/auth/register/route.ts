@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
     await client.query('COMMIT');
 
-    const token = signSession({
+    const token = await signSession({
       userId: adminRes.rows[0].id,
       organizationId: orgId,
       email: normalizedEmail,

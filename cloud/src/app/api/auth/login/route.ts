@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     await query('UPDATE administrators SET last_login_at = now() WHERE id = $1', [user.id]);
 
-    const token = signSession({
+    const token = await signSession({
       userId: user.id,
       organizationId: user.organization_id,
       email: user.email,
