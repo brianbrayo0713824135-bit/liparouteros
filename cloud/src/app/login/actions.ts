@@ -63,5 +63,10 @@ export async function loginAction(formData: FormData) {
     maxAge: opts.maxAge,
   });
 
-  redirect('/dashboard');
+const rawNext = formData.get('next');
+  const next = typeof rawNext === 'string' && rawNext.startsWith('/') && !rawNext.startsWith('//')
+    ? rawNext
+    : '/dashboard';
+
+  redirect(next);
 }

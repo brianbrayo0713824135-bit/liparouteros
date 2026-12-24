@@ -1,18 +1,22 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Suspense, useState, useTransition } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { loginAction } from './actions';
 import Link from 'next/link';
 import { Wifi } from 'lucide-react';
 
-export default function LoginPage() {
+function LoginForm() {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const params = useSearchParams();
+  const next = params.get('next') || '/dashboard';
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
     const formData = new FormData(e.currentTarget);
+    formData.set('next', next);
     startTransition(async () => {
       const result = await loginAction(formData);
       if (result?.error) {
@@ -52,5 +56,13 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#060b16] text-slate-400">Loading…</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }
