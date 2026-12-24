@@ -12,8 +12,8 @@ export function middleware(req: NextRequest) {
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
 
   const token = req.cookies.get('liparouter_session')?.value;
-  console.log('[diag] middleware pathname:', pathname, 'token present:', !!token, 'token length:', token?.length ?? 0);
   const session = verifySession(token);
+  console.log('[diag] middleware pathname:', pathname, 'token present:', !!token, 'session valid:', !!session, 'role:', session?.role);
 
   if (!session) {
     if (pathname.startsWith('/api/')) {
