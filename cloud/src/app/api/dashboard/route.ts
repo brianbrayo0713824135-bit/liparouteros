@@ -1,10 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionFromCookies } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const cookieHeader = req.headers.get('cookie');
+    console.log('[diag] dashboard GET cookie header present:', !!cookieHeader, 'length:', cookieHeader?.length ?? 0);
     const session = await getSessionFromCookies();
+    console.log('[diag] dashboard session:', session ? 'valid' : 'null');
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const orgId = session.organizationId;
 

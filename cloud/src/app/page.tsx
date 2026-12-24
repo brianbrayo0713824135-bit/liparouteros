@@ -84,9 +84,9 @@ export default function LandingPage() {
               >
                 Get Started <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                href="/downloads"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+<Link
+                href="/downloads/installer"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/60 px-6 py-3.5 text-sm font-semibold text-white hover:border-slate-500"
               >
                 Download Installer
               </Link>

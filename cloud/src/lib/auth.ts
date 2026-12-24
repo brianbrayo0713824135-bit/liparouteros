@@ -49,7 +49,9 @@ export function verifySession(token: string | undefined): SessionPayload | null 
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const jar = await cookies();
-  return verifySession(jar.get(COOKIE_NAME)?.value);
+  const token = jar.get(COOKIE_NAME)?.value;
+  console.log('[diag] getSessionFromCookies cookie present:', !!token, 'length:', token?.length ?? 0);
+  return verifySession(token);
 }
 
 export function getSessionCookieOptions() {
