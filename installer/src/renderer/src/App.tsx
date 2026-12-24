@@ -1,5 +1,30 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: undefined };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="app">
+          <div style={{ padding: 40, color: '#ef5b5b', fontFamily: 'system-ui' }}>
+            <h2>Installer Error</h2>
+            <p>The installer interface failed to render.</p>
+            <pre style={{ background: '#060b14', border: '1px solid #1d2b42', padding: 12, overflow: 'auto', maxHeight: 300 }}>{this.state.error?.message || String(this.state.error)}</pre>
+            <p className="tiny">Check the logs in %APPDATA%\\LipaRouter OS Installer\\logs\\ for details.</p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 type Device = {
   ip: string;
   openPorts: number[];
@@ -51,15 +76,25 @@ function App() {
     setLogs((prev) => [...prev, prefix + s].slice(-400));
   }, []);
 
+  const lipaMissing = typeof window === 'undefined' || !window.lipa;
+
   useEffect(() => {
-    window.lipa?.systemInfo?.().then(setSysInfo).catch(() => {});
-    window.lipa?.catalogue?.().then(setCatalogue).catch(() => {});
-    const off = window.lipa?.onInstallProgress?.((p: LogEntry) => {
-      setProgress(p);
-      if (p.log) setLogs((prev) => [...prev, p.log as string].slice(-400));
-    });
-    return () => { if (typeof off === 'function') off(); };
-  }, []);
+    if (lipaMissing) {
+      appendLog('FATAL: window.lipa bridge is not available. Preload script may not have loaded.', 'error');
+    }
+  }, [lipaMissing, appendLog]);
+
+  useEffect(() => {
+    if (!lipaMissing) {
+      window.lipa?.systemInfo?.().then(setSysInfo).catch(() => {});
+      window.lipa?.catalogue?.().then(setCatalogue).catch(() => {});
+      const off = window.lipa?.onInstallProgress?.((p: LogEntry) => {
+        setProgress(p);
+        if (p.log) setLogs((prev) => [...prev, p.log as string].slice(-400));
+      });
+      return () => { if (typeof off === 'function') off(); };
+    }
+  }, [lipaMissing]);
 
   const scan = useCallback(async () => {
     setScanning(true);
@@ -143,33 +178,42 @@ function App() {
   const selectedClass = selected?.classification;
   const verifiedDevice = selectedClass?.matched ? selectedClass.device : null;
 
-  return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">LR</div>
-          <div className="brand-text">
-            <strong>LipaRouter OS</strong>
-            <span>Windows Installer</span>
+  if (lipaMissing) {
+    return (
+      <ErrorBoundary>
+        <div className="app">
+          <div style={{ padding: 40, color: '#ef5b5b', fontFamily: 'system-ui', height: '100vh', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <h2>Installer Initialization Error</h2>
+            <p>The <code>window.lipa</code> bridge is not available. The Electron preload script may not have loaded correctly.</p>
+            <p>Check the diagnostic log at: <strong>%APPDATA%\\LipaRouter OS Installer\\logs\\</strong></p>
+            <button onClick={() => window.location.reload()} style={{ padding: '8px 16px', cursor: 'pointer' }}>Reload</button>
           </div>
         </div>
-        <nav className="nav">
-          {NAV.map((n) => (
-            <div
-              key={n.id}
-              className={`nav-item ${tab === n.id ? 'active' : ''}`}
-              onClick={() => setTab(n.id)}
-            >
-              <span className="ico">{n.ico}</span> {n.label}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <div>Version {sysInfo?.version ?? '2.0.0'}</div>
-          <div className="tiny">Electron {sysInfo?.electron ?? '—'} · {sysInfo?.platform ?? '—'}</div>
-          <div className="tiny" style={{ marginTop: 6 }}>Safety: no flashing without verification.</div>
-        </div>
-      </aside>
+      </ErrorBoundary>
+    );
+  }
+
+  return (
+    <ErrorBoundary>
+      <div className="app">
+        <aside className="sidebar">
+          <nav className="nav">
+            {NAV.map((n) => (
+              <div
+                key={n.id}
+                className={`nav-item ${tab === n.id ? 'active' : ''}`}
+                onClick={() => setTab(n.id)}
+              >
+                <span className="ico">{n.ico}</span> {n.label}
+              </div>
+            ))}
+          </nav>
+          <div className="sidebar-footer">
+            <div>Version {sysInfo?.version ?? '2.0.0'}</div>
+            <div className="tiny">Electron {sysInfo?.electron ?? '—'} · {sysInfo?.platform ?? '—'}</div>
+            <div className="tiny" style={{ marginTop: 6 }}>Safety: no flashing without verification.</div>
+          </div>
+        </aside>
 
       <div className="main">
         <header className="topbar">
@@ -482,6 +526,7 @@ function App() {
         </div>
       </div>
     </div>
+  </ErrorBoundary>
   );
 }
 

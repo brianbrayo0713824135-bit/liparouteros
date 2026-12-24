@@ -13,9 +13,10 @@ const http = require('http');
 const { execFile, spawn } = require('child_process');
 const crypto = require('crypto');
 
-const IS_DEV = !app.isPackaged;
+let IS_DEV;
+try { IS_DEV = !app.isPackaged; } catch { IS_DEV = process.resourcesPath.endsWith('Electron') || process.resourcesPath.includes('electron'); }
 const MAIN_WINDOW_URL = IS_DEV ? 'http://localhost:5173' : null;
-const RESOURCES_DIR = IS_DEV ? path.join(__dirname, '..', 'resources') : process.resourcesPath;
+const RESOURCES_DIR = IS_DEV ? path.join(__dirname, '..', 'resources') : path.join(process.resourcesPath, 'resources');
 const CATALOGUE_PATH = path.join(RESOURCES_DIR, 'device-catalogue.json');
 const MATRIX_PATH = path.join(RESOURCES_DIR, 'compatibility-matrix.json');
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
@@ -29,7 +30,7 @@ function logDir() {
 function writeLog(entry) {
   const line = `[${new Date().toISOString()}] ${entry.level.toUpperCase()}: ${entry.message}`;
   const file = path.join(logDir(), `installer-${new Date().toISOString().slice(0, 10)}.log`);
-  fs.appendFileSync(file, line + '\n');
+  try { fs.appendFileSync(file, line + '\n'); } catch { /* best effort */ }
   return line;
 }
 
@@ -49,9 +50,30 @@ function createWindow() {
       sandbox: false,
     },
   });
+
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
+    writeLog({ level: 'error', message: `Failed to load ${validatedURL}: ${errorDescription} (code ${errorCode})` });
+    if (IS_DEV && MAIN_WINDOW_URL) {
+      writeLog({ level: 'warn', message: 'Dev server unavailable, falling back to bundled index.html' });
+      mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')).catch((err) => {
+        writeLog({ level: 'error', message: `Fallback load failed: ${err.message}` });
+      });
+    }
+  });
+
   mainWindow.once('ready-to-show', () => mainWindow.show());
-  if (MAIN_WINDOW_URL) mainWindow.loadURL(MAIN_WINDOW_URL);
-  else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  if (MAIN_WINDOW_URL) {
+    mainWindow.loadURL(MAIN_WINDOW_URL).catch((err) => {
+      writeLog({ level: 'warn', message: `Dev server load failed: ${err.message}, falling back to bundled index.html` });
+      mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')).catch((loadErr) => {
+        writeLog({ level: 'error', message: `Fallback load failed: ${loadErr.message}` });
+      });
+    });
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')).catch((err) => {
+      writeLog({ level: 'error', message: `Failed to load index.html: ${err.message}` });
+    });
+  }
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http')) shell.openExternal(url);
     return { action: 'deny' };
@@ -457,10 +479,19 @@ function logMsg(message, level = 'info') {
 }
 
 app.whenReady().then(() => {
-  createWindow();
+  try {
+    writeLog({ level: 'info', message: 'Application startup' });
+    writeLog({ level: 'info', message: `Packaged: ${app.isPackaged}, Version: ${app.getVersion()}, Electron: ${process.versions.electron}` });
+    createWindow();
+    writeLog({ level: 'info', message: 'UI initialization complete' });
+  } catch (err) {
+    writeLog({ level: 'error', message: `Startup failed: ${err.message}` });
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}).catch((err) => {
+  writeLog({ level: 'error', message: `App ready failed: ${err.message}` });
 });
 
 app.on('window-all-closed', () => {
