@@ -1,15 +1,5 @@
 import Link from 'next/link';
-import { Download, ShieldCheck, Monitor, HardDrive } from 'lucide-react';
-
-const RELEASE = {
-  version: '2.0.0',
-  filename: 'LipaRouter OS Installer Setup 2.0.0.exe',
-  size: '166.6 MB',
-  sha256: 'EB5FB38120826757D211559BBBA3F187C2770927BCF331E17C99DE055FF48FD4',
-  downloadUrl: 'https://github.com/brianbrayo0713824135-bit/liparouteros/releases/download/v2.0.0/LipaRouter-OS-Installer-Setup-2.0.0.exe',
-  releaseNotes: 'Professional Electron-based Windows desktop installer. Modern interface with router discovery, device information, firmware catalogue, backup & recovery, installation progress with real device responses, logs & diagnostics. Verified-device only: no firmware is selected by IP or approximate model. Simulated and real modes are clearly distinguished. Cloud sign-in and router pairing supported.',
-  windowsVersions: 'Windows 10 / 11 (64-bit)',
-};
+import { ShieldCheck, Monitor } from 'lucide-react';
 
 export default function DownloadsPage() {
   return (
@@ -28,7 +18,7 @@ export default function DownloadsPage() {
 
       <main className="mx-auto max-w-4xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white md:text-4xl">Downloads</h1>
-        <p className="mt-3 text-slate-400">Official LipaRouter OS installer and release artifacts.</p>
+        <p className="mt-3 text-slate-400">Desktop installer availability and verified release information.</p>
 
         <section className="mt-10 rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
           <div className="flex items-start gap-4">
@@ -36,44 +26,23 @@ export default function DownloadsPage() {
               <Monitor className="h-6 w-6" />
             </span>
             <div className="flex-1">
-              <h2 className="text-xl font-semibold text-white">LipaRouter OS Installer for Windows</h2>
-              <p className="mt-1 text-sm text-slate-400">Version {RELEASE.version} · {RELEASE.size} · {RELEASE.windowsVersions}</p>
-              <a href={RELEASE.downloadUrl} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
-                <Download className="h-4 w-4" /> Download Installer
-              </a>
+              <h2 className="text-xl font-semibold text-white">Windows installer</h2>
+              <p className="mt-1 text-sm text-slate-400">No current build is approved for distribution.</p>
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">File</p>
-              <p className="mt-1 font-mono text-sm text-slate-200">{RELEASE.filename}</p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">SHA256</p>
-              <p className="mt-1 break-all font-mono text-xs text-slate-200">{RELEASE.sha256}</p>
-            </div>
-          </div>
-
-          <div className="mt-6">
-            <h3 className="text-sm font-semibold text-slate-200">Release notes</h3>
-            <p className="mt-2 text-sm text-slate-400">{RELEASE.releaseNotes}</p>
-          </div>
-
-          <div className="mt-6">
-            <h3 className="text-sm font-semibold text-slate-200">Installation instructions</h3>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-400">
-              <li>Download {RELEASE.filename} ({RELEASE.size}).</li>
-              <li>Run the installer and follow the wizard (adapter discovery → router discovery → hardware check → authentication → installation → pairing).</li>
-              <li>Allow through Windows SmartScreen if prompted (unsigned build).</li>
-              <li>Verify the SHA256 checksum after download.</li>
-              <li>No firmware is flashed without verification; simulated mode is clearly labelled.</li>
-            </ol>
+          <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-sm font-semibold text-amber-200">Downloads are temporarily disabled</p>
+            <p className="mt-2 text-sm text-amber-100/80">
+              The existing published binary was not built from the current safety fixes. The current source does not
+              perform real firmware flashing or post-reboot verification, and no device is hardware-verified. We will
+              not distribute that stale binary or label a simulation-only build as a complete installer.
+            </p>
           </div>
 
           <div className="mt-6 flex items-center gap-2 text-xs text-slate-500">
             <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            Verify the SHA256 checksum after download. Router admin passwords never leave your PC.
+            Never bypass operating-system security warnings for unsigned or unverified software.
           </div>
         </section>
 

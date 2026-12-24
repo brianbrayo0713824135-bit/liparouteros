@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-const cataloguePath = resolve(process.cwd(), 'router/build/device-catalogue.json');
+const cataloguePath = new URL('../../router/build/device-catalogue.json', import.meta.url);
 const catalogue = JSON.parse(readFileSync(cataloguePath, 'utf8'));
 
 test('device catalogue includes required manufacturers and honest verification statuses', () => {

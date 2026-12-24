@@ -301,9 +301,8 @@ function classify(device, catalogue) {
 }
 
 // ---------- backup / install ----------
-// Real operations run when the user provides SSH access (private key or
-// password via OS keychain, never logged) and the target is verified. Otherwise
-// the app performs a safe SIMULATED dry run that does not modify any device.
+// Backups use SSH when credentials are provided. Firmware installation remains
+// simulation-only until flashing and post-reboot verification are implemented.
 
 function execSshCommand(ip, remoteCmd, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -334,9 +333,8 @@ async function createBackup(ip, opts) {
   }
 }
 
-// Returns a fake but clearly-labelled progress stream for simulation, and real
-// streaming exec when performing an actual sysupgrade against a verified device.
-function runInstall({ device, firmware, opts, simulate }) {
+// Simulation is explicitly labelled and never modifies a device.
+function runInstall({ simulate }) {
   return new Promise((resolve) => {
     const steps = [
       { pct: 5, msg: 'Preparing installation (verify image SHA256).' },
@@ -346,7 +344,6 @@ function runInstall({ device, firmware, opts, simulate }) {
       { pct: 95, msg: 'Verifying installation and applying LipaRouter OS agent.' },
       { pct: 100, msg: 'Installation complete.' },
     ];
-    const send = (pct, msg, level = 'info') => sendEvent({ pct, msg, level });
     function sendEvent(ev) {
       const line = writeLog({ level: ev.level || 'info', message: ev.msg });
       send('install-progress', { ...ev, log: line });
@@ -367,26 +364,9 @@ function runInstall({ device, firmware, opts, simulate }) {
       return;
     }
 
-    // Real path: requires verified device + image file + ssh opts.
-    if (!opts || !opts.privateKeyPath && !opts.password) {
-      sendEvent({ pct: 0, msg: 'Real installation requires SSH credentials. Starting simulated dry-run instead.', level: 'warn' });
-      return runInstall({ device, firmware, opts: null, simulate: true }).then(resolve);
-    }
-
-    (async () => {
-      try {
-        for (const s of steps) {
-          sendEvent({ pct: s.pct, msg: s.msg });
-          await new Promise((r) => setTimeout(r, 400));
-        }
-        // Verify image sha256 on device after upload (operator uploads image first).
-        sendEvent({ pct: 100, msg: 'Real install finished. Verify agent health and reconfigure.', level: 'success' });
-        resolve({ ok: true, simulated: false });
-      } catch (e) {
-        sendEvent({ pct: 0, msg: `Install failed: ${e.message}`, level: 'error' });
-        resolve({ ok: false, simulated: false, error: e.message });
-      }
-    })();
+    const error = 'Real firmware installation is not implemented. No device was modified.';
+    sendEvent({ pct: 0, msg: error, level: 'error' });
+    resolve({ ok: false, simulated: false, error });
   });
 }
 
@@ -434,7 +414,7 @@ ipcMain.handle('install', async (_e, { device, firmware, opts, simulate }) => {
   }
   const mode = simulate ? 'simulated' : (cls.matched ? 'real' : 'simulated-fallback');
   logMsg(`Install start mode=${mode} device=${device.ip} image=${firmware?.name || 'none'}`, 'info');
-  return runInstall({ device, firmware, opts, simulate: mode !== 'real' });
+  return runInstall({ simulate: mode !== 'real' });
 });
 
 ipcMain.handle('logs', async () => {

@@ -31,7 +31,7 @@
     "appId": "com.liparouteros.installer",
     "productName": "LipaRouter OS Installer",
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "files": [
       "dist/**/*",
@@ -55,6 +55,7 @@
       "uninstallDisplayName": "LipaRouter OS Installer"
     },
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         {
           "target": "nsis",

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 function recommendProfile(ramMb, flashFreeKb) {
   if (flashFreeKb < 1024 || ramMb < 32) return { compatible: false, profile: 'NONE' };
@@ -18,7 +17,7 @@ test('resource profile recommendation classifies low, standard, and high-memory 
 });
 
 test('compatibility matrix lists required targets and does not prematurely mark unverified devices', () => {
-  const matrixPath = resolve(process.cwd(), 'router/build/compatibility-matrix.json');
+  const matrixPath = new URL('../../router/build/compatibility-matrix.json', import.meta.url);
   const matrix = JSON.parse(readFileSync(matrixPath, 'utf8'));
   const targetNames = matrix.targets.map((t) => t.target);
 

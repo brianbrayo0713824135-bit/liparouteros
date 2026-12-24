@@ -64,7 +64,6 @@ function App() {
   const [logs, setLogs] = useState<string[]>([]);
   const [progress, setProgress] = useState<LogEntry | null>(null);
   const [installing, setInstalling] = useState(false);
-  const [simMode, setSimMode] = useState(true);
   const [imagePath, setImagePath] = useState<string | null>(null);
   const [imageSha, setImageSha] = useState<string | null>(null);
   const [ssh, setSsh] = useState({ username: 'root', port: 22, privateKeyPath: '' });
@@ -151,19 +150,19 @@ function App() {
   const runInstall = useCallback(async () => {
     if (!selected) return;
     setInstalling(true);
-    setProgress({ pct: 0, msg: simMode ? 'Starting SIMULATED install (no device will be modified).' : 'Starting real install...', level: 'info' });
+    setProgress({ pct: 0, msg: 'Starting SIMULATED install (no device will be modified).', level: 'info' });
     try {
       const r = await window.lipa.install({
         device: selected,
         firmware: imagePath ? { name: imagePath, sha256: imageSha } : null,
         opts: { username: ssh.username, port: ssh.port, privateKeyPath: ssh.privateKeyPath || undefined },
-        simulate: simMode,
+        simulate: true,
       });
       appendLog(`Install result: ${r.ok ? 'OK' : 'FAILED'} ${r.simulated ? '(simulated)' : ''} ${r.reason || ''}`, r.ok ? 'ok' : 'error');
       if (!r.ok && r.reason) appendLog(r.reason, 'error');
     } catch (e: any) { appendLog(`Install error: ${e?.message}`, 'error'); }
     finally { setInstalling(false); }
-  }, [selected, simMode, imagePath, imageSha, ssh, appendLog]);
+  }, [selected, imagePath, imageSha, ssh, appendLog]);
 
   const loadLogs = useCallback(async () => {
     try {
@@ -222,10 +221,7 @@ function App() {
             <div className="sub">LipaRouter OS — verified-device installer</div>
           </div>
           <div className="right">
-            <span className={`badge ${simMode ? 'warn' : 'ok'}`}>{simMode ? 'SIMULATED MODE' : 'REAL DEVICE MODE'}</span>
-            <button className="small" onClick={() => setSimMode((v) => !v)}>
-              {simMode ? 'Switch to Real Mode' : 'Switch to Simulated Mode'}
-            </button>
+            <span className="badge warn">SIMULATED MODE</span>
           </div>
         </header>
 
@@ -444,7 +440,7 @@ function App() {
             <div className="stack">
               <div className="card">
                 <h2>Installation</h2>
-                <p className="hint">Real installs require a verified device, a firmware image, and SSH access. Otherwise the run is clearly marked SIMULATED and changes nothing.</p>
+                <p className="hint">Installation is simulation-only in this release. No router will be modified.</p>
 
                 <div className="grid cols-2">
                   <div className="field">
@@ -462,7 +458,7 @@ function App() {
 
                 <div className="row" style={{ marginTop: 12 }}>
                   <button className="primary" onClick={runInstall} disabled={installing || !selected}>
-                    {installing ? 'Working…' : simMode ? 'Run Simulated Install' : 'Run Real Installation'}
+                    {installing ? 'Working…' : 'Run Simulated Install'}
                   </button>
                   {imageSha && <span className="tiny muted mono">SHA256 {imageSha.slice(0, 16)}…</span>}
                 </div>

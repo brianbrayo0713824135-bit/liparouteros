@@ -1,171 +1,223 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Plus, Trash2, Search } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import DashboardSidebar from '../dashboard/_components/sidebar';
 
 interface Customer {
   id: string;
   full_name: string;
   phone: string;
   username: string;
-  status: string;
+  status: 'active' | 'expired' | 'suspended';
+  package_id: string | null;
   package_name: string | null;
   expires_at: string | null;
   created_at: string;
 }
 
+interface PackageOption {
+  id: string;
+  name: string;
+}
+
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [packages, setPackages] = useState<PackageOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [orgId, setOrgId] = useState<string>('');
+  const [organizationId, setOrganizationId] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ full_name: '', phone: '', username: '', status: 'active', package_id: '', expires_at: '' });
-  const [packages, setPackages] = useState<Array<{ id: string; name: string }>>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    full_name: '',
+    phone: '',
+    username: '',
+    status: 'active' as Customer['status'],
+    package_id: '',
+    expires_at: '',
+  });
 
-  useEffect(() => {
-    // Get org_id from session cookie via a lightweight call
-    fetch('/api/dashboard').then(async (r) => {
-      if (!r.ok) throw new Error('Not authenticated');
-      // org_id not in dashboard response; fetch packages to infer org
-    }).catch(() => {});
-  }, []);
-
-  // We need org_id; prompt user to set it from URL or fetch from a me endpoint.
-  // For now, read from localStorage set during registration? Instead, fetch packages with no filter returns tenant-scoped via session.
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      const res = await fetch(`/api/customers?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed');
-      setCustomers(data.customers || []);
-      // load packages for form
-      const pres = await fetch('/api/packages');
-      const pdata = await pres.json();
-      setPackages(pdata.packages || []);
-    } catch (e) {
-      setError((e as Error).message);
+      if (search.trim()) params.set('search', search.trim());
+      const [sessionResponse, customersResponse, packagesResponse] = await Promise.all([
+        fetch('/api/session'),
+        fetch(`/api/customers?${params.toString()}`),
+        fetch('/api/packages'),
+      ]);
+      const [sessionData, customerData, packageData] = await Promise.all([
+        sessionResponse.json(),
+        customersResponse.json(),
+        packagesResponse.json(),
+      ]);
+      if (!sessionResponse.ok) throw new Error(sessionData.error || 'Session expired. Sign in again.');
+      if (!customersResponse.ok) throw new Error(customerData.error || 'Failed to load customers.');
+      if (!packagesResponse.ok) throw new Error(packageData.error || 'Failed to load packages.');
+      setOrganizationId(sessionData.user.organization_id);
+      setCustomers(customerData.customers);
+      setPackages(packageData.packages);
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }
+  }, [search]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function startEdit(customer: Customer) {
+    setEditingId(customer.id);
+    setForm({
+      full_name: customer.full_name,
+      phone: customer.phone,
+      username: customer.username,
+      status: customer.status,
+      package_id: customer.package_id || '',
+      expires_at: customer.expires_at ? new Date(customer.expires_at).toISOString().slice(0, 16) : '',
+    });
+    setShowForm(true);
   }
 
-  useEffect(() => { load(); }, [search]);
+  function closeForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setForm({ full_name: '', phone: '', username: '', status: 'active', package_id: '', expires_at: '' });
+  }
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!orgId) {
-      // Try to get org_id from session by checking packages endpoint owner
-      setError('Organization ID required. Please set it.');
-      return;
-    }
+  async function handleSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
     try {
-      const res = await fetch('/api/customers', {
-        method: 'POST',
+      const payload = {
+        organization_id: organizationId,
+        full_name: form.full_name,
+        phone: form.phone,
+        username: form.username || form.phone,
+        status: form.status,
+        package_id: form.package_id || null,
+        expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
+      };
+      const response = await fetch('/api/customers', {
+        method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          organization_id: orgId,
-          full_name: form.full_name,
-          phone: form.phone,
-          username: form.username || form.phone,
-          status: form.status,
-          package_id: form.package_id || null,
-          expires_at: form.expires_at || null,
-        }),
+        body: JSON.stringify(editingId ? { id: editingId, ...payload } : payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
-      setShowForm(false);
-      setForm({ full_name: '', phone: '', username: '', status: 'active', package_id: '', expires_at: '' });
-      load();
-    } catch (e) {
-      setError((e as Error).message);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save customer.');
+      closeForm();
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this customer?')) return;
-    await fetch(`/api/customers?id=${id}`, { method: 'DELETE' });
-    load();
+    if (!window.confirm('Delete this customer?')) return;
+    try {
+      const response = await fetch(`/api/customers?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not delete customer.');
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
-  async function handleSuspend(id: string, status: string) {
-    await fetch('/api/customers', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status: status === 'active' ? 'suspended' : 'active' }),
-    });
-    load();
+  async function handleSuspend(customer: Customer) {
+    try {
+      const response = await fetch('/api/customers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: customer.id,
+          status: customer.status === 'active' ? 'suspended' : 'active',
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update customer.');
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-slate-900/70 p-6 md:block">
-        <Link href="/" className="mb-8 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><WifiIcon /></div>
-          <div><h1 className="text-base font-semibold tracking-tight">LipaRouter OS</h1><p className="text-xs text-slate-400">Unified ISP Platform</p></div>
-        </Link>
-        <nav className="space-y-1 text-sm">
-          <Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-800/60 hover:text-white">Overview</Link>
-          <Link href="/customers" className="flex items-center gap-3 rounded-lg bg-emerald-500/15 px-3 py-2 font-medium text-emerald-300">Customers</Link>
-          <Link href="/settings/mpesa" className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-800/60 hover:text-white">M-Pesa Daraja</Link>
-        </nav>
-      </aside>
-
-      <main className="flex-1 p-6 md:p-8">
+      <DashboardSidebar />
+      <main className="flex-1 p-6 pb-24 md:p-8">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Customers</h2>
-            <p className="text-sm text-slate-400">Manage ISP subscribers. Data is isolated per organization.</p>
+            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+              <Users className="h-6 w-6 text-emerald-400" /> Customers
+            </h1>
+            <p className="text-sm text-slate-400">Organisation-scoped subscriber records.</p>
           </div>
-          <button onClick={() => setShowForm((v) => !v)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
-            <Plus className="h-4 w-4" /> Add Customer
+          <button
+            type="button"
+            onClick={() => {
+              if (showForm) closeForm();
+              else setShowForm(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+          >
+            <Plus className="h-4 w-4" /> Add customer
           </button>
         </header>
 
         <div className="mb-4 flex items-center gap-2">
           <Search className="h-4 w-4 text-slate-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone, username..." className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-        </div>
-
-        <div className="mb-4">
-          <label className="text-xs text-slate-400">Organization ID (from registration)</label>
-          <input value={orgId} onChange={(e) => setOrgId(e.target.value)} placeholder="paste your org id" className="mt-1 w-full max-w-md rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono" />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name, phone, username..."
+            aria-label="Search customers"
+            className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
         </div>
 
         {showForm && (
-          <form onSubmit={handleCreate} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
+          <form onSubmit={handleSave} className="mb-6 space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <h2 className="font-semibold">{editingId ? 'Edit customer' : 'Add customer'}</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <input required placeholder="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <input required placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <input placeholder="Username (defaults to phone)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <input required minLength={2} maxLength={120} placeholder="Full name" value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              <input required minLength={9} maxLength={20} placeholder="Phone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              <input maxLength={60} placeholder="Username (defaults to phone)" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as Customer['status'] })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
                 <option value="active">Active</option>
                 <option value="expired">Expired</option>
                 <option value="suspended">Suspended</option>
               </select>
-              <select value={form.package_id} onChange={(e) => setForm({ ...form, package_id: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <select value={form.package_id} onChange={(event) => setForm({ ...form, package_id: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
                 <option value="">No package</option>
-                {packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}
               </select>
-              <input type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              <input type="datetime-local" value={form.expires_at} onChange={(event) => setForm({ ...form, expires_at: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">Create Customer</button>
+            <div className="flex gap-2">
+              <button type="submit" className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
+                {editingId ? 'Save changes' : 'Create customer'}
+              </button>
+              <button type="button" onClick={closeForm} className="rounded-lg border border-slate-700 px-4 py-2 text-sm">Cancel</button>
+            </div>
           </form>
         )}
 
-        {error && <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300">{error}</p>}
+        {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300">{error}</p>}
 
         {loading ? (
-          <p className="text-slate-400">Loading…</p>
+          <p className="text-slate-400">Loading customers…</p>
         ) : customers.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-500">No customers yet. Add your first customer.</div>
+          <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-500">
+            No matching customers. Add a customer to this organisation to get started.
+          </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
             <table className="w-full text-sm">
@@ -181,19 +233,28 @@ export default function CustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {customers.map((c) => (
-                  <tr key={c.id} className="border-t border-slate-800/60">
-                    <td className="px-4 py-3">{c.full_name}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{c.phone}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{c.username}</td>
+                {customers.map((customer) => (
+                  <tr key={customer.id} className="border-t border-slate-800/60">
+                    <td className="px-4 py-3"><Link href={`/customers/${customer.id}`} className="hover:text-emerald-300 hover:underline">{customer.full_name}</Link></td>
+                    <td className="px-4 py-3 font-mono text-xs">{customer.phone}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{customer.username}</td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${c.status === 'active' ? 'bg-emerald-500/15 text-emerald-300' : c.status === 'suspended' ? 'bg-red-500/15 text-red-300' : 'bg-slate-700 text-slate-300'}`}>{c.status}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${customer.status === 'active' ? 'bg-emerald-500/15 text-emerald-300' : customer.status === 'suspended' ? 'bg-red-500/15 text-red-300' : 'bg-slate-700 text-slate-300'}`}>
+                        {customer.status}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">{c.package_name || '—'}</td>
-                    <td className="px-4 py-3 text-xs">{c.expires_at ? new Date(c.expires_at).toLocaleDateString() : '—'}</td>
-                    <td className="px-4 py-3 text-right space-x-2">
-                      <button onClick={() => handleSuspend(c.id, c.status)} className="text-xs text-amber-300 hover:underline">{c.status === 'active' ? 'Suspend' : 'Reactivate'}</button>
-                      <button onClick={() => handleDelete(c.id)} className="text-xs text-red-300 hover:underline"><Trash2 className="inline h-3 w-3" /></button>
+                    <td className="px-4 py-3">{customer.package_name || '—'}</td>
+                    <td className="px-4 py-3 text-xs">{customer.expires_at ? new Date(customer.expires_at).toLocaleString() : '—'}</td>
+                    <td className="space-x-3 px-4 py-3 text-right">
+                      <button type="button" onClick={() => startEdit(customer)} className="text-xs text-emerald-300 hover:underline" aria-label={`Edit ${customer.full_name}`}>
+                        <Pencil className="inline h-3 w-3" />
+                      </button>
+                      <button type="button" onClick={() => void handleSuspend(customer)} className="text-xs text-amber-300 hover:underline">
+                        {customer.status === 'active' ? 'Suspend' : 'Reactivate'}
+                      </button>
+                      <button type="button" onClick={() => void handleDelete(customer.id)} className="text-xs text-red-300 hover:underline" aria-label={`Delete ${customer.full_name}`}>
+                        <Trash2 className="inline h-3 w-3" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -204,8 +265,4 @@ export default function CustomersPage() {
       </main>
     </div>
   );
-}
-
-function WifiIcon() {
-  return <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-wifi h-5 w-5 text-emerald-400"><path d="M12 20h.01"></path><path d="M2 8.82a15 15 0 0 1 20 0"></path><path d="M5 12.859a10 10 0 0 1 14 0"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path></svg>;
 }

@@ -8,6 +8,7 @@ const MIGRATIONS = [
   'db/schema.sql',
   'db/migrations/002_universal_hardware.sql',
   'db/migrations/003_mpesa_daraja.sql',
+  'db/migrations/004_dashboard_management.sql',
 ];
 
 async function main() {

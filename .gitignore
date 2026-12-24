@@ -20,3 +20,6 @@ tmp/
 # Nested upstream git repos (preserved locally; install/clone separately)
 openNDS/
 RoseNet-Captive-Portal/
+
+.vercel
+/installer/release/

@@ -8,7 +8,6 @@ const customerSchema = z.object({
   full_name: z.string().min(2).max(120),
   phone: z.string().min(9).max(20),
   username: z.string().min(2).max(60).optional(),
-  email: z.string().email().optional().nullable(),
   status: z.enum(['active', 'expired', 'suspended']).default('active'),
   package_id: z.string().uuid().optional().nullable(),
   expires_at: z.string().datetime().optional().nullable(),
@@ -52,6 +51,13 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: 'Invalid customer data', issues: parsed.error.issues }, { status: 400 });
     const c = parsed.data;
     if (!scopeCheck(session, c.organization_id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (c.package_id) {
+      const packageResult = await query(
+        'SELECT id FROM packages WHERE id = $1 AND organization_id = $2',
+        [c.package_id, c.organization_id]
+      );
+      if (!packageResult.rowCount) return NextResponse.json({ error: 'Package not found in this organisation' }, { status: 400 });
+    }
 
     const username = c.username || c.phone;
     const res = await query(
@@ -69,16 +75,32 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = await getSessionFromCookies();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const body = await req.json();
-    const { id, ...updates } = body;
-    if (!id) return NextResponse.json({ error: 'Customer id required' }, { status: 400 });
+    const updateSchema = z.object({
+      id: z.string().uuid(),
+      full_name: z.string().min(2).max(120).optional(),
+      phone: z.string().min(9).max(20).optional(),
+      username: z.string().min(2).max(60).optional(),
+      status: z.enum(['active', 'expired', 'suspended']).optional(),
+      package_id: z.string().uuid().nullable().optional(),
+      expires_at: z.string().datetime().nullable().optional(),
+    });
+    const parsed = updateSchema.safeParse(await req.json());
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid customer update', issues: parsed.error.issues }, { status: 400 });
+    const { id, ...updates } = parsed.data;
 
     // Verify ownership
     const existing = await query('SELECT organization_id FROM customers WHERE id = $1', [id]);
     if (!existing.rowCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     if (!scopeCheck(session, existing.rows[0].organization_id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (updates.package_id) {
+      const packageResult = await query(
+        'SELECT id FROM packages WHERE id = $1 AND organization_id = $2',
+        [updates.package_id, existing.rows[0].organization_id]
+      );
+      if (!packageResult.rowCount) return NextResponse.json({ error: 'Package not found in this organisation' }, { status: 400 });
+    }
 
-    const allowed = ['full_name', 'phone', 'status', 'package_id', 'expires_at'];
+    const allowed: Array<keyof typeof updates> = ['full_name', 'phone', 'username', 'status', 'package_id', 'expires_at'];
     const sets: string[] = [];
     const params: unknown[] = [];
     for (const key of allowed) {

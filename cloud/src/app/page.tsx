@@ -85,10 +85,10 @@ export default function LandingPage() {
                 Get Started <ArrowRight className="h-4 w-4" />
               </Link>
 <Link
-                href="/downloads/installer"
+                href="/downloads"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/60 px-6 py-3.5 text-sm font-semibold text-white hover:border-slate-500"
               >
-                Download Installer
+                Installer Status
               </Link>
               <Link
                 href="/login"
@@ -142,16 +142,15 @@ export default function LandingPage() {
                 </div>
                 <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">Universal OpenWrt architecture</h2>
                 <p className="mt-3 text-sm text-slate-400">
-                  LipaRouter OS inspects hardware resources, CPU architecture, flash, and RAM before installation,
-                  recommending the right profile (LITE, STANDARD, or ADVANCED). Only physically tested devices are
-                  marked Verified; all other targets remain clearly labeled Under Investigation.
+                  Hardware compatibility is still under investigation. No router is currently marked Verified, and
+                  firmware installation is unavailable until a device-specific build can be tested safely.
                 </p>
               </div>
               <Link
-                href="/register"
+                href="/downloads"
                 className="inline-flex shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20"
               >
-                Open Deployment Wizard
+                View Installer Status
               </Link>
             </div>
           </div>

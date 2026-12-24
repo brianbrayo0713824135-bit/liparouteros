@@ -1,18 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import {
-  Activity,
-  CreditCard,
-  LayoutDashboard,
-  Package,
-  Router as RouterIcon,
-  Settings,
-  Ticket,
-  Users,
-  Wifi,
-} from 'lucide-react';
+import { Activity } from 'lucide-react';
+import DashboardSidebar from './_components/sidebar';
 import {
   Area,
   AreaChart,
@@ -51,32 +41,8 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-slate-900/70 p-6 md:block">
-        <Link href="/" className="mb-8 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-            <Wifi className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">LipaRouter OS</h1>
-            <p className="text-xs text-slate-400">Unified ISP Platform</p>
-          </div>
-        </Link>
-        <nav className="space-y-1 text-sm">
-          <Link href="/dashboard" className="flex items-center gap-3 rounded-lg bg-emerald-500/15 px-3 py-2 font-medium text-emerald-300">
-            <LayoutDashboard className="h-4 w-4" /> Overview
-          </Link>
-          <Link href="/settings/mpesa" className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-800/60 hover:text-white">
-            <CreditCard className="h-4 w-4" /> M-Pesa Daraja
-          </Link>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-500"><RouterIcon className="h-4 w-4" /> My Routers</div>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-500"><Users className="h-4 w-4" /> Customers</div>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-500"><Package className="h-4 w-4" /> Packages</div>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-500"><Ticket className="h-4 w-4" /> Vouchers</div>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-500"><Settings className="h-4 w-4" /> Subscription</div>
-        </nav>
-      </aside>
-
-      <main className="flex-1 p-6 md:p-8">
+      <DashboardSidebar />
+      <main className="flex-1 p-6 pb-24 md:p-8">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">ISP Overview</h2>
@@ -90,18 +56,18 @@ export default function DashboardPage() {
 
         {error && (
           <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
-            Unable to load live metrics: <span className="font-mono">{error}</span>. Apply the 3 SQL migrations in Neon
-            Console to populate dashboard tables.
+            Unable to load live metrics: <span className="font-mono">{error}</span>. Apply the database schema and all
+            migrations with <code>npm run db:migrate</code> to populate dashboard tables.
           </div>
         )}
 
         <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {[
-            { label: "Today's Income", value: fmtKsh(data?.income.today ?? 0) },
-            { label: "Yesterday's Income", value: fmtKsh(data?.income.yesterday ?? 0) },
-            { label: 'Weekly Income', value: fmtKsh(data?.income.weekly ?? 0) },
-            { label: 'Monthly Income', value: fmtKsh(data?.income.monthly ?? 0) },
-            { label: 'Total Sales', value: fmtKsh(data?.income.total ?? 0) },
+            { label: "Today's Income", value: data ? fmtKsh(data.income.today) : '—' },
+            { label: "Yesterday's Income", value: data ? fmtKsh(data.income.yesterday) : '—' },
+            { label: 'Weekly Income', value: data ? fmtKsh(data.income.weekly) : '—' },
+            { label: 'Monthly Income', value: data ? fmtKsh(data.income.monthly) : '—' },
+            { label: 'Total Sales', value: data ? fmtKsh(data.income.total) : '—' },
           ].map((kpi) => (
             <div key={kpi.label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
               <p className="text-xs font-medium text-slate-400">{kpi.label}</p>
@@ -124,6 +90,10 @@ export default function DashboardPage() {
                     <Area type="monotone" dataKey="revenue" stroke="#10b981" fill="#10b981" fillOpacity={0.18} />
                   </AreaChart>
                 </ResponsiveContainer>
+              ) : error ? (
+                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
+                  Revenue data is unavailable.
+                </div>
               ) : (
                 <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
                   No recorded sales yet.
@@ -145,6 +115,10 @@ export default function DashboardPage() {
                     <span className="font-medium text-emerald-400">{fmtKsh(Number(tx.amount_ksh))}</span>
                   </div>
                 ))}
+              </div>
+            ) : error ? (
+              <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
+                Transaction data is unavailable.
               </div>
             ) : (
               <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-800 text-sm text-slate-500">
