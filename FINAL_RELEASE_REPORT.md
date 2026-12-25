@@ -2,30 +2,31 @@
 
 ## Decision
 
-**NOT RELEASED — production acceptance criteria are not met.** Do not publish the local installer, enable the public download endpoint, apply migrations to production, or deploy this incomplete working tree.
+**NOT RELEASED — production acceptance criteria are not met.** Keep the public installer download disabled and do not publish unverified firmware.
 
 | Requirement | Result | Evidence |
 |---|---|---|
-| Cloud automated tests/build | PASS locally | 16 cloud tests passed; Next.js production build passed. |
-| Installer tests/typecheck | PASS locally | 20 tests and TypeScript check passed. HTTPS verification and SSH transport tests are mocked. |
-| Current-source package | PASS (local build/resource smoke only) | Current-source v2.0.0 NSIS EXE built and required packaged resources were found. It has not been installed or launched. |
-| Current-source install/launch | NOT TESTED | An earlier registered v2.0.0 copy rendered; it predates current code. |
-| Production download safety | PASS | `/downloads/installer` returns the intended HTTP 503 JSON gate. |
-| Existing release binary | Verified, not approved | v2.0.0 binary download size/hash matched GitHub metadata; unsigned and stale for current source. |
-| Firmware compatibility/release | FAIL | No exact physical profile or firmware artifact approved. |
-| Router pairing/polling | Partial, unverified | A first-screen Windows pairing wizard and agent provisioning path now exist in the worktree; no live cloud pairing, physical router, or tenant-isolation test. |
-| ISP operations/payment/network services | Partial / FAIL | CRUD and provider verification code exist; no full payment, Hotspot, PPPoE, RADIUS, or accounting workflow test. |
-| Production deployment | NOT DONE | No push, migration application, or Vercel deployment for this diff. |
+| Cloud automated tests/build | PASS locally | 16 tests passed; Next.js production build passed on the current worktree. |
+| Cloud dependency audit | PASS locally | `npm audit --omit=dev` reports zero vulnerabilities. |
+| Installer tests/typecheck | PASS locally | 20 tests passed; TypeScript check passed. Network verification and SSH tests are simulated/mocked. |
+| Installer package/resources | PASS for build smoke only | Current-source Windows NSIS package built; packaged-resource smoke passed. |
+| Installer clean install/launch/uninstall | NOT TESTED | Current package has not been installed/launched on a clean Windows environment. |
+| Installer security audit | PASS locally | Full installer dependency audit reports zero vulnerabilities. |
+| GitHub CI | PENDING FIX VERIFICATION | Run `51692498562` failed due to missing cloud dependency installation; local workflow fix awaits a fresh run. |
+| Production deployment | PASS for prior commit only | `8f05cf0` is deployed; current local changes are not yet deployed. |
+| Production download safety | PASS | `/downloads/installer` returns HTTP 503, keeping unapproved assets unavailable. |
+| Firmware compatibility/release | FAIL | No exact physical profile or firmware artifact is approved. |
+| Router pairing/polling | PARTIAL / UNVERIFIED | Pairing wizard and agent provisioning path have unit coverage; live cloud pairing, tenant integration and physical heartbeat were not tested. |
+| ISP operations/payment/network services | PARTIAL / FAIL | No full payment activation, Hotspot, PPPoE, RADIUS or accounting workflow test. |
 | Physical hardware | HARDWARE VALIDATION REQUIRED | No exact supported router was available. |
 
-## Release identifiers
+## Identifiers and artifact
 
-- Verified source changes are committed on local `main`; none from this work were pushed.
-- No Vercel deployment was triggered.
-- New release/version: none. The local test package is `2.0.0`, matching the immutable existing release; it must not be published as a new release.
-- Latest local test artifact: `installer/release/LipaRouter OS Installer Setup 2.0.0.exe`, 86,909,064 bytes, SHA-256 `b6418e5ae23d8204eade2dfa06287934871863721ce30f938fbc956cf91ebaa9`, unsigned. Its checksum was verified against the current local file; it is not an approved release.
-- Latest existing GitHub release: [v2.0.0](https://github.com/brianbrayo0713824135-bit/liparouteros/releases/tag/v2.0.0).
-- Public download endpoint remains disabled at `https://liparouteros.ispflow.co.ke/downloads/installer`.
-- Code signing: neither inspected release asset nor local package is signed.
+- Deployed commit: `8f05cf031d16ce5aeceb536950d92f22181a4630`.
+- New release: none. No immutable release was changed.
+- Local test package: `installer/release/LipaRouter OS Installer Setup 2.0.0.exe`, 126,333,286 bytes, SHA-256 `bb30dc8e82e84a12e848477006b3305f7ab2c5b20051bcc676366e6fb3958d2d`.
+- Code signing: unsigned; no valid signing certificate was configured.
+- Public installer endpoint: `https://liparouteros.ispflow.co.ke/downloads/installer` (HTTP 503; intentionally disabled).
+- Database migrations 005–007: applied to production after a pre-migration snapshot; existing router and credential records were preserved.
 
-See the implementation, integration, blocker, production, download, installer, and hardware reports for evidence and remaining work.
+The package checksum is local build evidence only, not a published or approved release checksum. The final acceptance condition is not met.

@@ -49,7 +49,7 @@ const syncSchema = z.object({
         event_id: z.string().min(4).max(128),
         event_type: z.string().min(2).max(64),
         occurred_at: z.string().datetime().optional(),
-        payload: z.record(z.unknown()).default({}),
+        payload: z.record(z.string(), z.unknown()).default({}),
       })
     )
     .max(200)

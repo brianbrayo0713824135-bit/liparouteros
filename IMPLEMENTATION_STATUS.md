@@ -1,31 +1,39 @@
 # LipaRouter OS implementation status
 
-This is an evidence-based snapshot of the router-pairing wizard and installer-verification work reviewed on local `main`. The verified changes are committed locally; none have been pushed or deployed.
+Evidence snapshot for the router-pairing release and the current dependency/CI follow-up.
+
+## Deployment and verification
+
+- `main` is at `8f05cf031d16ce5aeceb536950d92f22181a4630` on `origin/main`. That commit was deployed to Vercel Production.
+- Additive migrations 005–007 were applied to the confirmed production Neon default branch after a pre-migration snapshot. Existing router and credential records were preserved.
+- Current local changes (cloud Next.js/Zod updates, installer toolchain security updates, and CI dependency installation) are not yet committed or deployed.
+- Current local verification: cloud 16/16 tests, Next production build, and production dependency audit pass; installer 20/20 tests, TypeScript check, Windows NSIS build, packaged-resource smoke, and full dependency audit pass.
+- GitHub run `51692498562` failed in its cloud tests because cloud dependencies were not installed. The workflow fix is in the local diff; its new GitHub run is pending.
+
+## Feature status
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
-| Public website routes | Implemented, route-checked | Production returned HTTP 200 for `/`, `/downloads`, `/login`, and `/register`. The live login page was inspected without submitting credentials; registration and login are not verified. |
-| Registration, login, organisation creation | Partially implemented; unverified end to end | Cloud routes and pages build. No safe test account was used and no production registration/login was submitted. |
-| Tenant-scoped customer/package/voucher APIs | Partially implemented | Authenticated handlers scope records to the session organisation; selected package joins were tightened. No two-tenant API integration suite was run. |
-| Dashboard navigation and data pages | Partially implemented | Sidebar destinations exist; metrics/detail views build. Subscription changes, router commands, full logs/session history and several requested operations are absent. |
-| Router pairing | Partially implemented; integration unverified | Newly generated codes encode 128 random bits; web registration collects site metadata and supports copy/revoke. Installer source verifies codes over HTTPS before SSH. Cloud paths rate-limit verification/redemption, bind device IDs to the code's tenant, and keep credentials server-resolved. Unit tests pass; no live tenant/API or physical-router test. |
-| Router identity and credentials | Partially implemented | Schema and APIs store device identity and hashed router-specific credentials. No physical device/certificate provisioning was tested. |
-| Router polling and telemetry | Partially implemented | HTTPS sync handler, telemetry fields, queued event handling and a boot service exist. No live router or protocol integration test was run; command delivery/acknowledgement is absent. |
-| Offline voucher synchronization | Partially implemented | Agent persists a local queue and retries with capped backoff; cloud only returns sold vouchers. No race, disconnect/reconnect, or hardware test was run. |
-| M-Pesa STK and callback verification | Partially implemented | Tenant-scoped configuration and provider STK-query verification are implemented; unit tests pass. No Safaricom sandbox/production transaction was run. |
-| Subscription billing | Missing for operations | Read-only plan/subscription/payment records exist. No plan change, renewal collection, or subscription payment flow exists. |
-| Hotspot, PPPoE, FreeRADIUS, shaping/accounting | Missing / unverified | A voucher portal page and agent primitives exist; they are not an integrated, tested captive-portal/PPPoE/RADIUS service. |
-| Firmware catalogue and release pipeline | Missing for production release | Catalogue profiles are marked `investigate`; no verified images, signing pipeline, approval workflow, or published firmware were found. |
-| Windows installer | Partially implemented; current-source launch/install unverified | Current source has first-screen HTTPS pairing-code verification, 20 unit tests pass with mocked cloud/SSH, and typecheck/package-resource smoke pass. The newly packaged current-source v2.0.0 EXE was not installed/launched. No clean install/uninstall or live pairing test. |
-| Download centre | Safely disabled | Production `/downloads/installer` returns HTTP 503 JSON until an approved build exists. Existing GitHub v2.0.0 asset is not approved for this source. |
-| Production deployment of this working tree | Blocked / not done | Production Neon lacks additions from migrations 005-007. The combined migrations passed on a temporary branch, which was discarded. No production migration, push, or Vercel deployment was triggered. |
+| Public website routes | Implemented; route-checked | Production routes responded successfully in prior smoke checks. |
+| Registration, login, organisation creation | Partially implemented; unverified end to end | Routes/pages build. No safe test account was used and no registration/login submission was made. |
+| Tenant-scoped customer/package/voucher APIs | Partially implemented | Authenticated handlers scope records to the session organisation; no two-tenant API integration suite was run. |
+| Dashboard navigation and data pages | Partially implemented | Core pages exist and build; subscription changes, router commands, full logs/session history and other operations remain incomplete. |
+| Router pairing | Partially implemented; integration unverified | Pair codes are high entropy, hashed, expiring and revocable. Installer HTTPS verification and simulated SSH agent provisioning have unit coverage; no live tenant or physical-router pairing test. |
+| Router identity and credentials | Partially implemented | Production schema includes router identity and hashed credentials. Physical certificate/credential provisioning is untested. |
+| Router polling and telemetry | Partially implemented | HTTPS sync handler and boot service exist. Command delivery/acknowledgement and live telemetry integration are not verified. |
+| Offline voucher synchronization | Partially implemented | Agent queue/retry primitives exist; disconnect/reconnect and duplicate-accounting integration tests are absent. |
+| M-Pesa | Partially implemented | Provider verification code and unit tests exist; no Safaricom sandbox/production transaction was performed. |
+| Subscription billing | Missing for operations | Read-only records exist; no plan change, renewal collection, or subscription payment flow. |
+| Hotspot, PPPoE, FreeRADIUS, shaping/accounting | Missing / unverified | Not an integrated, tested captive-portal/PPPoE/RADIUS service. |
+| Firmware catalogue and release pipeline | Not production-ready | No approved hardware profile, signed firmware artifact, or physical installation/recovery validation. |
+| Windows installer | Partially implemented; package built, launch/install unverified | Current package v2.0.0 passes unit, typecheck, build and resource smoke tests. It has not been installed/launched on a clean Windows environment; it is unsigned and shares an existing release version. |
+| Download centre | Safely disabled | Production `/downloads/installer` returns HTTP 503 until an approved build exists. |
+| Production deployment | Deployed for commit `8f05cf0`; follow-up pending | The pushed pairing changes and migrations are live. Local dependency/CI updates are not yet deployed. |
 
-## Verification run
+## Installer package evidence
 
-- Cloud: 16 tests passed; latest `next build` completed successfully.
-- Installer: 20 tests passed; TypeScript check, current-source NSIS package build, and package-resource smoke passed. Verification tests use mocked HTTPS responses; agent pairing tests use simulated SSH.
-- Router scripts: `sh -n` passed for the shell scripts and init service; both device catalogue JSON files parsed.
-- Migration runner uses `db/schema.sql` as its baseline (there is no `001_initial_schema.sql` file) and migrations 002–007. Production has not received 005-007. The combined migrations were applied and inspected on a temporary Neon branch, migration 007 was reapplied, and that branch was discarded.
-- Current-source local Windows test artifact is version 2.0.0, 86,909,064 bytes, SHA-256 `b6418e5ae23d8204eade2dfa06287934871863721ce30f938fbc956cf91ebaa9`, Authenticode `NotSigned`. It shares the published release version, has not been installed/launched, and is not publishable.
-- Production health: HTTP 200, database reported connected.
-- Physical router, controlled clean Windows installation, real payment, and full end-to-end workflows: not tested.
+The latest local package is `installer/release/LipaRouter OS Installer Setup 2.0.0.exe`, 126,333,286 bytes, SHA-256 `bb30dc8e82e84a12e848477006b3305f7ab2c5b20051bcc676366e6fb3958d2d`, unsigned. The resource smoke check passed. This is not a release candidate: no clean installation, launch, upgrade/uninstall, or physical router validation was performed.
+
+## Release decision
+
+**Not production-ready.** Keep installer and firmware downloads disabled. Remaining software gaps include end-to-end authentication/tenant tests, complete ISP operations, real network service integration, firmware release approval, and clean Windows installer validation. Physical hardware validation is also required.

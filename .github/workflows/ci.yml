@@ -18,6 +18,10 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install cloud dependencies
+        working-directory: cloud
+        run: npm ci
+
       - name: Run automated security, compatibility, deployment and Daraja tests
         run: node --experimental-strip-types --test cloud/tests/*.test.mjs
 

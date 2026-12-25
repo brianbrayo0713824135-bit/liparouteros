@@ -1,23 +1,29 @@
 # Production verification
 
+## Current deployment
+
+Commit `8f05cf031d16ce5aeceb536950d92f22181a4630` is pushed to `main` and was deployed to Vercel Production. Additive database migrations 005–007 were applied to the confirmed production Neon default branch after a snapshot; existing router and credential records were preserved.
+
+The current local dependency and CI changes have not yet been pushed and therefore are not represented by the live deployment.
+
 ## Live checks
 
 | URL | Result |
 |---|---|
-| `https://liparouteros.ispflow.co.ke/` | HTTP 200 |
-| `/downloads` | HTTP 200; visible copy says there is no approved Windows build and downloads are disabled |
-| `/login` | HTTP 200; page route only, no login submission |
-| `/register` | HTTP 200; page route only, no account creation |
-| `/api/health` | HTTP 200; JSON reported `status: ok`, `database: connected` |
-| `/downloads/installer` | HTTP 503, `application/json`; explicit “unavailable until a complete, hardware-verified Windows build is published” response |
-| `/api/installer/download` | HTTP 401; this is not the route implemented by the site and must not be used |
+| `https://liparouteros.ispflow.co.ke/api/health` | HTTP 200, JSON |
+| `https://liparouteros.ispflow.co.ke/api/routers` | HTTP 401 unauthenticated, JSON |
+| `https://liparouteros.ispflow.co.ke/downloads/installer` | HTTP 503, JSON; download intentionally disabled |
 
-The public download page was visually inspected in Chrome. The existing GitHub v2.0.0 release asset was downloaded: 174,717,161 bytes, SHA-256 `eb5fb38120826757d211559bbba3f187c2770927bcf331e17c99de055ff48fd4`, `MZ` executable header, Authenticode `NotSigned`. It is not approved for the current source.
+Previous route checks found `/`, `/downloads`, `/login`, and `/register` reachable. Reachability does not verify account creation or login; neither was submitted. A validly formatted, nonexistent pairing code reached the pairing verification handler and returned 404; this does not prove successful pairing or tenant isolation.
 
-The production login page was also inspected without submitting credentials. Production schema inspection found the `db/schema.sql` baseline and schema additions through migration 004, but not migration 005's `payments.mpesa_configuration_id`, migration 006's router identity columns, or `router_pairing_codes`. No production database mutation was made.
+The GitHub run for deployed commit `8f05cf0` failed its cloud-test job because cloud dependencies were not installed. The local workflow adds `npm ci` for the cloud job, and the exact cloud suite passes locally (16/16). A fresh push-triggered GitHub run remains required.
 
-The current-source local Windows test package is version 2.0.0, 86,909,064 bytes, SHA-256 `b6418e5ae23d8204eade2dfa06287934871863721ce30f938fbc956cf91ebaa9`, and unsigned. It passes a packaged-resource smoke check but has not been installed or launched. It is not published; the live download gate remains disabled.
+## Installer and download gate
 
-## Deployment state
+The latest local package is v2.0.0, 126,333,286 bytes, SHA-256 `bb30dc8e82e84a12e848477006b3305f7ab2c5b20051bcc676366e6fb3958d2d`, unsigned. Its packaged-resource smoke check passed; it has not been clean-installed or launched. It shares the version of an existing immutable release and must not be published over that release.
 
-No source changes from this turn were pushed, no production migration was applied, and no Vercel deployment was triggered. Therefore the live site is not evidence for the local changes. Do not claim a current deployment or API integration based on the local build.
+The production installer endpoint remains disabled (HTTP 503). No production installer download, checksum comparison, or approved firmware download was performed.
+
+## Production readiness
+
+Registration/login, tenant-isolation integration, live router pairing/telemetry, real payment activation, Hotspot/PPPoE/FreeRADIUS, clean Windows installation/launch/uninstall, and physical router/firmware tests remain unverified or incomplete. Production readiness is **not established**.

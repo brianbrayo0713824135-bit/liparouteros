@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
 const updateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   location: z.string().trim().max(200).nullable().optional(),
-  desired_config: z.record(z.unknown()).optional(),
+  desired_config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function PATCH(req: NextRequest, context: RouteContext) {

@@ -22,12 +22,20 @@
   "devDependencies": {
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^33.4.11",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "8.4.6"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch@^10.2.5": "11.0.23",
+      "semver@~7.7.3": "7.8.6",
+      "tar@^7.5.7": "8.2.1",
+      "@electron/universal": "3.0.6"
+    }
   },
   "build": {
     "appId": "com.liparouteros.installer",
@@ -73,6 +81,6 @@
     }
   },
   "allowScripts": {
-    "electron@33.4.11": true
+    "electron@45.8.2": true
   }
 }
