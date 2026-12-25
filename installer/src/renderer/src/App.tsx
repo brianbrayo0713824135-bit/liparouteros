@@ -44,6 +44,17 @@ type Device = {
 
 type Catalogue = { devices: any[]; error?: string };
 
+type PairingVerification = {
+  router: {
+    id: string;
+    router_uid: string;
+    name: string;
+    location: string | null;
+    deployment_type: string;
+  };
+  expires_at: string;
+};
+
 const NAV = [
   { id: 'pair', label: 'Pair Router', ico: '⌁' },
   { id: 'discover', label: 'Router Discovery', ico: '◎' },
@@ -61,7 +72,10 @@ function App() {
   const [selected, setSelected] = useState<Device | null>(null);
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
+  const [verifyingPairingCode, setVerifyingPairingCode] = useState(false);
   const [pairingCode, setPairingCode] = useState('');
+  const [pairingVerification, setPairingVerification] = useState<PairingVerification | null>(null);
+  const [pairingVerificationError, setPairingVerificationError] = useState<string | null>(null);
   const [pairingIp, setPairingIp] = useState('');
   const [pairingUsername, setPairingUsername] = useState('root');
   const [pairingPort, setPairingPort] = useState(22);
@@ -107,9 +121,46 @@ function App() {
     }
   }, [appendLog]);
 
+  const verifyPairingCode = useCallback(async () => {
+    if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{26}$/i.test(pairingCode)) {
+      setPairingVerificationError('Enter the complete 26-character pairing code.');
+      return;
+    }
+    setVerifyingPairingCode(true);
+    setPairingVerificationError(null);
+    setPairingVerification(null);
+    try {
+      const result = await window.lipa.verifyPairingCode(pairingCode);
+      if (!result.ok || !result.router || !result.expires_at) {
+        throw new Error(result.error || 'Pairing-code verification failed.');
+      }
+      setPairingVerification({ router: result.router, expires_at: result.expires_at });
+      appendLog(`Pairing code verified for router ${result.router.name} (${result.router.router_uid}).`);
+      await scan();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setPairingVerificationError(message);
+      appendLog(`Pairing-code verification failed: ${message}`, 'error');
+    } finally {
+      setVerifyingPairingCode(false);
+    }
+  }, [appendLog, pairingCode, scan]);
+
+  const pastePairingCode = useCallback(async () => {
+    try {
+      const value = await navigator.clipboard.readText();
+      setPairingCode(value.trim().toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, ''));
+      setPairingVerification(null);
+      setPairingVerificationError(null);
+    } catch (e: unknown) {
+      const detail = e instanceof Error ? e.message : String(e);
+      setPairingVerificationError(`Could not read the clipboard: ${detail}`);
+    }
+  }, []);
+
   const pairRouter = useCallback(async () => {
-    if (!/^[A-Fa-f0-9]{24}$/.test(pairingCode)) {
-      appendLog('Pairing code must contain exactly 24 hexadecimal characters.', 'error');
+    if (!pairingVerification || new Date(pairingVerification.expires_at).getTime() <= Date.now()) {
+      appendLog('Verify a current pairing code before continuing.', 'error');
       return;
     }
     if (!pairingIp || !privateKeyPath) {
@@ -144,7 +195,7 @@ function App() {
     } finally {
       setPairing(false);
     }
-  }, [appendLog, pairingCode, pairingIp, pairingPort, pairingUsername, privateKeyPath]);
+  }, [appendLog, pairingCode, pairingIp, pairingPort, pairingUsername, pairingVerification, privateKeyPath]);
 
   const openRouterDashboard = useCallback(async () => {
     try {
@@ -254,28 +305,59 @@ function App() {
           {tab === 'pair' && (
             <div className="stack">
               <div className="card">
-                <h2>Pair an OpenWrt router</h2>
+                <h2>Step 1 — Verify your router pairing code</h2>
                 <p className="hint">
-                  Create a single-use code in your ISP dashboard, then connect to the router with an SSH key. The installer deploys the management agent, preserves the existing network configuration, and requests a real authenticated sync. It does not flash firmware.
+                  Enter the one-time code created for your organisation. The installer checks it with LipaRouter OS over HTTPS before showing the registered router identity.
                 </p>
-                <div className="row" style={{ marginBottom: 16 }}>
-                  <button className="primary" onClick={openRouterDashboard}>Open router dashboard</button>
-                  <button onClick={scan} disabled={scanning}>{scanning ? 'Scanning…' : 'Discover local devices'}</button>
-                </div>
-                <div className="grid cols-2">
-                  <div className="field">
-                    <label htmlFor="pairing-code">Single-use pairing code</label>
+                <div className="field">
+                  <label htmlFor="pairing-code">Single-use pairing code</label>
+                  <div className="row">
                     <input
                       id="pairing-code"
                       className="mono"
                       type="password"
                       autoComplete="off"
-                      maxLength={24}
+                      maxLength={26}
                       value={pairingCode}
-                      onChange={(event) => setPairingCode(event.target.value.replace(/[^A-Fa-f0-9]/g, '').toUpperCase())}
-                      placeholder="24 hexadecimal characters"
+                      onChange={(event) => {
+                        setPairingCode(event.target.value.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, ''));
+                        setPairingVerification(null);
+                        setPairingVerificationError(null);
+                      }}
+                      placeholder="26 characters"
                     />
+                    <button type="button" onClick={pastePairingCode}>Paste</button>
+                    <button className="primary" onClick={verifyPairingCode} disabled={verifyingPairingCode || pairingCode.length !== 26}>
+                      {verifyingPairingCode ? 'Verifying…' : 'Verify and continue'}
+                    </button>
                   </div>
+                  {pairingVerificationError && <p role="alert" className="danger-text small">{pairingVerificationError}</p>}
+                </div>
+                {pairingVerification && (
+                  <div className="card" style={{ marginTop: 14 }}>
+                    <h3>Pairing code verified</h3>
+                    <p className="ok-text small">This code is valid and has not expired or been used. Verification does not consume the code.</p>
+                    <table>
+                      <tbody>
+                        <tr><th>Router</th><td>{pairingVerification.router.name}</td></tr>
+                        <tr><th>Router ID</th><td className="mono">{pairingVerification.router.id}</td></tr>
+                        <tr><th>Router UID</th><td className="mono">{pairingVerification.router.router_uid}</td></tr>
+                        <tr><th>Location</th><td>{pairingVerification.router.location || 'Not provided'}</td></tr>
+                        <tr><th>Code expires</th><td>{new Date(pairingVerification.expires_at).toLocaleString()}</td></tr>
+                      </tbody>
+                    </table>
+                    <p className="tiny muted">The code is bound to this router and its ISP. Continue only if the displayed details are correct.</p>
+                  </div>
+                )}
+                {pairingVerification && (
+                  <>
+                    <h3 style={{ marginTop: 18 }}>Step 2 — Connect to the detected router</h3>
+                    <p className="hint">The installer has started a read-only local network scan. Select a candidate below or enter its private IPv4 address. Identity is re-read over authenticated SSH before agent installation.</p>
+                    <div className="row" style={{ marginBottom: 16 }}>
+                      <button className="primary" onClick={openRouterDashboard}>Open router dashboard</button>
+                      <button onClick={scan} disabled={scanning}>{scanning ? 'Scanning…' : 'Scan again'}</button>
+                    </div>
+                    <div className="grid cols-2">
                   <div className="field">
                     <label htmlFor="pairing-ip">Router IPv4 address</label>
                     <input
@@ -323,15 +405,18 @@ function App() {
                 <p className="tiny muted" style={{ marginTop: 12 }}>
                   Windows OpenSSH Client and key-based router access are required. The key is used locally and is not uploaded. First SSH connections use trust-on-first-use; verify the local router address before continuing. Router credentials are created by the router agent and stored on the router with root-only permissions.
                 </p>
+                <p className="tiny muted">No approved firmware release is available. This workflow does not flash firmware or modify the router's network configuration.</p>
                 <div className="row" style={{ marginTop: 14 }}>
                   <button
                     className="primary"
                     onClick={pairRouter}
-                    disabled={pairing || !pairingCode || !pairingIp || !privateKeyPath}
+                    disabled={pairing || !pairingVerification || !pairingIp || !privateKeyPath}
                   >
                     {pairing ? 'Pairing router…' : 'Install agent and pair'}
                   </button>
                 </div>
+                  </>
+                )}
               </div>
 
               {devices.length > 0 && (

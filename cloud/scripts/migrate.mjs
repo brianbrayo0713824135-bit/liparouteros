@@ -11,6 +11,7 @@ const MIGRATIONS = [
   'db/migrations/004_dashboard_management.sql',
   'db/migrations/005_mpesa_payment_verification.sql',
   'db/migrations/006_secure_router_pairing.sql',
+  'db/migrations/007_router_installation_wizard.sql',
 ];
 
 async function main() {

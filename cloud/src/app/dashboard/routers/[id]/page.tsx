@@ -10,6 +10,11 @@ interface RouterDetails {
   router_uid: string;
   name: string;
   location: string | null;
+  description: string | null;
+  site_contact: string | null;
+  deployment_type: string;
+  registration_status: string;
+  installation_status: string;
   hardware_model: string;
   manufacturer: string;
   firmware_version: string;
@@ -146,7 +151,9 @@ export default function RouterDetailsPage() {
         {router && (
           <>
             <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2 lg:grid-cols-3">
-              <p>Status: {router.status}</p><p>WAN: {router.wan_status}</p><p>Connected users: {router.connected_users}</p>
+              <p>Status: {router.status}</p><p>Registration: {router.registration_status}</p><p>Installation: {router.installation_status}</p>
+              <p>Deployment: {router.deployment_type}</p><p>WAN: {router.wan_status}</p><p>Connected users: {router.connected_users}</p>
+              <p>Location: {router.location || 'Not provided'}</p><p>Site contact: {router.site_contact || 'Not provided'}</p>
               <p>Manufacturer: {router.manufacturer}</p><p>Model: {router.hardware_model}</p><p>Firmware: {router.firmware_version}</p>
               <p>OpenWrt: {router.openwrt_version}</p><p>Target: {router.openwrt_target}</p><p>CPU: {router.cpu_arch}</p>
               <p>Hardware revision: {router.hardware_revision}</p><p>Subtarget: {router.openwrt_subtarget}</p><p>Serial: {router.serial_number || 'Unknown'}</p>

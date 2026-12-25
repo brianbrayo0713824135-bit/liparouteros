@@ -35,6 +35,7 @@ process.on('unhandledRejection', (reason) => {
 
 const { classify } = require('./compatibility.cjs');
 const { pairRouterAgent } = require('./pairing.cjs');
+const { verifyPairingCode } = require('./cloud-pairing.cjs');
 
 let IS_DEV;
 try { IS_DEV = !app.isPackaged; } catch { IS_DEV = process.resourcesPath.endsWith('Electron') || process.resourcesPath.includes('electron'); }
@@ -399,6 +400,10 @@ ipcMain.handle('pair-router', async (_e, input) => {
     spawnImpl: spawn,
     log: logMsg,
   });
+});
+
+ipcMain.handle('verify-pairing-code', async (_e, code) => {
+  return verifyPairingCode(code);
 });
 
 ipcMain.handle('open-router-dashboard', async () => {

@@ -12,6 +12,19 @@ declare global {
         port: number;
         privateKeyPath: string;
       }) => Promise<any>;
+      verifyPairingCode: (code: string) => Promise<{
+        ok: boolean;
+        error?: string;
+        status?: number;
+        router?: {
+          id: string;
+          router_uid: string;
+          name: string;
+          location: string | null;
+          deployment_type: string;
+        };
+        expires_at?: string;
+      }>;
       openRouterDashboard: () => Promise<void>;
       selectPrivateKey: () => Promise<string | null>;
       inspect: (ip: string) => Promise<any>;

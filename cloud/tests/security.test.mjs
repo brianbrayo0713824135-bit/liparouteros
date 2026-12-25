@@ -34,10 +34,11 @@ test('router secret hash is deterministic SHA-256 hex', () => {
   assert.equal(h1.length, 64);
 });
 
-test('pairing codes are high-entropy uppercase hex values stored as hashes', () => {
+test('pairing codes encode 128 random bits in an unambiguous alphabet and store only hashes', () => {
   const first = generatePairingCode();
   const second = generatePairingCode();
-  assert.match(first.code, /^[A-F0-9]{24}$/);
+  assert.match(first.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{26}$/);
+  assert.equal((first.code.length * 5) - 2, 128);
   assert.equal(first.hash, hashRouterSecret(first.code));
   assert.notEqual(first.code, second.code);
   assert.notEqual(first.hash, first.code);

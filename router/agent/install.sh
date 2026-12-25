@@ -62,8 +62,8 @@ if [ -n "$PAIRING_CODE_FILE" ]; then
 fi
 
 if [ -n "${LIPAROUTER_PAIRING_CODE:-}" ]; then
-  if ! printf '%s' "$LIPAROUTER_PAIRING_CODE" | grep -Eiq '^[a-f0-9]{24}$'; then
-    echo "[LipaRouter OS] ERROR: Pairing code must be the 24-character code shown in the ISP dashboard." >&2
+  if ! printf '%s' "$LIPAROUTER_PAIRING_CODE" | grep -Eiq '^[abcdefghjkmnpqrstuvwxyz23456789]{26}$'; then
+    echo "[LipaRouter OS] ERROR: Pairing code must be the 26-character code shown in the ISP dashboard." >&2
     exit 1
   fi
   printf '%s' "$LIPAROUTER_PAIRING_CODE" | tr '[:lower:]' '[:upper:]' > /etc/liparouter/pairing-code

@@ -65,7 +65,7 @@ test('router agent pairing transfers the bundled agent and requires a successful
   try {
     const { calls, uploads, execFileImpl, spawnImpl } = createExecFileMock();
     const result = await pairRouterAgent({
-      pairingCode: 'A'.repeat(24),
+      pairingCode: 'A'.repeat(26),
       ip: '192.168.1.10',
       username: 'root',
       port: 22,
@@ -79,8 +79,8 @@ test('router agent pairing transfers the bundled agent and requires a successful
     assert.equal(result.device.model, 'Simulated OpenWrt Test Device');
     assert.equal(uploads.length, AGENT_FILES.length + 1);
     assert.ok(calls.some((call) => call.args.some((arg) => arg.includes('LIPAROUTER_PAIRING_CODE_FILE='))));
-    assert.ok(calls.every((call) => call.args.every((arg) => !arg.includes('A'.repeat(24)))));
-    assert.equal(uploads.at(-1).contents.toString(), 'A'.repeat(24));
+    assert.ok(calls.every((call) => call.args.every((arg) => !arg.includes('A'.repeat(26)))));
+    assert.equal(uploads.at(-1).contents.toString(), 'A'.repeat(26));
     assert.ok(calls.some((call) => call.args.some((arg) => arg.includes('/usr/libexec/liparouter/sync.sh'))));
   } finally {
     fs.unlinkSync(keyPath);
@@ -93,7 +93,7 @@ test('router agent pairing reports a failed first sync instead of claiming succe
   try {
     const { execFileImpl, spawnImpl } = createExecFileMock({ syncError: true });
     const result = await pairRouterAgent({
-      pairingCode: 'B'.repeat(24),
+      pairingCode: 'B'.repeat(26),
       ip: '192.168.1.11',
       username: 'root',
       port: 22,
@@ -131,7 +131,7 @@ test('an unknown OpenWrt target is rejected before permanent installation', asyn
   try {
     const { calls, execFileImpl, spawnImpl } = createExecFileMock({ openwrtTarget: 'unknown' });
     const result = await pairRouterAgent({
-      pairingCode: 'C'.repeat(24),
+      pairingCode: 'C'.repeat(26),
       ip: '192.168.1.13',
       username: 'root',
       port: 22,
@@ -153,7 +153,7 @@ test('an already enrolled router is not overwritten', async () => {
   try {
     const { calls, uploads, execFileImpl, spawnImpl } = createExecFileMock({ enrollmentStatus: 'PAIRED' });
     const result = await pairRouterAgent({
-      pairingCode: 'D'.repeat(24),
+      pairingCode: 'D'.repeat(26),
       ip: '192.168.1.14',
       username: 'root',
       port: 22,
@@ -173,7 +173,7 @@ test('an already enrolled router is not overwritten', async () => {
 test('public router addresses are rejected before SSH', async () => {
   const { calls, execFileImpl } = createExecFileMock();
   const result = await pairRouterAgent({
-    pairingCode: 'E'.repeat(24),
+    pairingCode: 'E'.repeat(26),
     ip: '8.8.8.8',
     username: 'root',
     port: 22,
@@ -192,7 +192,7 @@ test('missing Windows OpenSSH is reported explicitly', async () => {
   try {
     const { execFileImpl, spawnImpl } = createExecFileMock({ sshMissing: true });
     const result = await pairRouterAgent({
-      pairingCode: 'F'.repeat(24),
+      pairingCode: 'F'.repeat(26),
       ip: '192.168.1.15',
       username: 'root',
       port: 22,

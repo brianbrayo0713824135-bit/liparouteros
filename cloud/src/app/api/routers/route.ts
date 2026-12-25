@@ -8,6 +8,9 @@ import { getSessionFromCookies } from '@/lib/auth';
 const createRouterSchema = z.object({
   name: z.string().trim().min(2).max(120),
   location: z.string().trim().max(200).optional().nullable(),
+  description: z.string().trim().max(1000).optional().nullable(),
+  site_contact: z.string().trim().max(200).optional().nullable(),
+  deployment_type: z.enum(['hotspot', 'pppoe', 'mixed', 'unspecified']).default('unspecified'),
   hardware_model: z.string().trim().min(2).max(128).default('unknown'),
 });
 
@@ -16,7 +19,9 @@ export async function GET() {
     const session = await getSessionFromCookies();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const result = await query(
-      `SELECT id, router_uid, name, location, hardware_model, manufacturer, firmware_version,
+      `SELECT id, router_uid, name, location, description, site_contact, deployment_type,
+              registration_status,
+              installation_status, hardware_model, manufacturer, firmware_version,
               CASE WHEN status = 'maintenance' THEN status
                    WHEN pairing_status = 'paired' AND last_seen_at > now() - interval '90 seconds' THEN 'online'
                    ELSE 'offline' END AS status,
@@ -62,16 +67,28 @@ export async function POST(req: NextRequest) {
     await client.query('BEGIN');
     const routerResult = await client.query(
       `INSERT INTO routers (
-         organization_id, router_uid, name, location, hardware_model, pairing_status
+         organization_id, router_uid, name, location, description, site_contact,
+           deployment_type, hardware_model, pairing_status, installation_status, registration_status
        )
-       VALUES ($1, $2, $3, $4, $5, 'pending')
-       RETURNING id, router_uid, name, location, hardware_model, status, pairing_status, created_at`,
-      [session.organizationId, routerUid, parsed.data.name, parsed.data.location ?? null, parsed.data.hardware_model]
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', 'PAIRING_CODE_ISSUED', 'registered')
+       RETURNING id, router_uid, name, location, description, site_contact, deployment_type,
+                   registration_status, installation_status, hardware_model, status, pairing_status, created_at`,
+      [
+        session.organizationId,
+        routerUid,
+        parsed.data.name,
+        parsed.data.location ?? null,
+        parsed.data.description ?? null,
+        parsed.data.site_contact ?? null,
+        parsed.data.deployment_type,
+        parsed.data.hardware_model,
+      ]
     );
     const router = routerResult.rows[0];
-    await client.query(
+    const codeResult = await client.query<{ expires_at: Date }>(
       `INSERT INTO router_pairing_codes (organization_id, router_id, code_hash, expires_at, created_by)
-       VALUES ($1, $2, $3, now() + interval '15 minutes', $4)`,
+       VALUES ($1, $2, $3, now() + interval '15 minutes', $4)
+       RETURNING expires_at`,
       [session.organizationId, router.id, pairingCode.hash, session.userId]
     );
     await client.query(
@@ -84,8 +101,11 @@ export async function POST(req: NextRequest) {
       router,
       pairing: {
         router_uid: routerUid,
+        router_id: router.id,
+        router_name: router.name,
+        location: router.location,
         code: pairingCode.code,
-        expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        expires_at: codeResult.rows[0].expires_at,
         cloud_url: process.env.NEXT_PUBLIC_APP_URL || 'https://liparouteros.ispflow.co.ke',
       },
     }, { status: 201 });

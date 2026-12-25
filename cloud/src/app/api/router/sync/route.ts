@@ -83,11 +83,13 @@ export async function POST(req: NextRequest) {
     organization_id: string;
     device_id: string | null;
     pairing_status: string;
+    installation_status: string;
     config_version: number;
     desired_config: Record<string, unknown>;
     secret_hash: string;
   }>(
     `SELECT r.id, r.organization_id, r.device_id, r.pairing_status,
+            r.installation_status,
             r.config_version, r.desired_config, c.secret_hash
      FROM routers r
      JOIN router_credentials c ON c.router_id = r.id AND c.is_active = true
@@ -114,6 +116,11 @@ export async function POST(req: NextRequest) {
     await client.query(
       `UPDATE routers
      SET status = 'online', wan_status = COALESCE($1, wan_status),
+         installation_status = CASE
+           WHEN $32 = 'PAIRING_COMPLETED' THEN 'FIRST_HEARTBEAT_RECEIVED'
+           WHEN $32 = 'FIRST_HEARTBEAT_RECEIVED' THEN 'ACTIVE'
+           ELSE $32
+         END,
          connected_users = COALESCE($2, connected_users),
          firmware_version = COALESCE($3, firmware_version),
          manufacturer = COALESCE($4, manufacturer),
@@ -145,7 +152,7 @@ export async function POST(req: NextRequest) {
          hotspot_sessions = COALESCE($30, hotspot_sessions),
          pppoe_sessions = COALESCE($31, pppoe_sessions),
          last_seen_at = now(), updated_at = now()
-     WHERE id = $32 AND organization_id = $33`,
+     WHERE id = $33 AND organization_id = $34`,
       [
         body.wan_status ?? null,
         body.connected_users ?? null,
@@ -178,6 +185,7 @@ export async function POST(req: NextRequest) {
         body.telemetry?.wan_tx_bytes ?? null,
         body.telemetry?.hotspot_sessions ?? null,
         body.telemetry?.pppoe_sessions ?? null,
+        router.installation_status,
         router.id,
         router.organization_id,
       ]

@@ -91,7 +91,7 @@ FIRMWARE_BUILD_ID="$(cat /etc/liparouter/firmware-build-id 2>/dev/null || echo u
 FIRMWARE_VERSION="$OPENWRT_VERSION"
 
 if [ -z "$ROUTER_UID" ] || [ -z "$ROUTER_TOKEN" ]; then
-  if ! printf '%s' "$PAIRING_CODE" | grep -Eiq '^[a-f0-9]{24}$'; then
+  if ! printf '%s' "$PAIRING_CODE" | grep -Eiq '^[abcdefghjkmnpqrstuvwxyz23456789]{26}$'; then
     echo "Router is not paired. Provide a valid one-time pairing code." >&2
     exit 1
   fi

@@ -16,7 +16,7 @@ The public download page was visually inspected in Chrome. The existing GitHub v
 
 The production login page was also inspected without submitting credentials. Production schema inspection found the `db/schema.sql` baseline and schema additions through migration 004, but not migration 005's `payments.mpesa_configuration_id`, migration 006's router identity columns, or `router_pairing_codes`. No production database mutation was made.
 
-The latest local Windows test package is version 2.0.0, 86,907,719 bytes, SHA-256 `a740e9346f6f222199609df7ab867311093c7d20e08aa7e87098c0e13a22f526`, and unsigned. It is not published; the live download gate remains disabled.
+The current-source local Windows test package is version 2.0.0, 86,909,064 bytes, SHA-256 `b6418e5ae23d8204eade2dfa06287934871863721ce30f938fbc956cf91ebaa9`, and unsigned. It passes a packaged-resource smoke check but has not been installed or launched. It is not published; the live download gate remains disabled.
 
 ## Deployment state
 

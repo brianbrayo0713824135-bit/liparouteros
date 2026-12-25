@@ -4,6 +4,7 @@ const api = {
   discover: () => ipcRenderer.invoke('discover'),
   catalogue: () => ipcRenderer.invoke('catalogue'),
   pairRouter: (payload) => ipcRenderer.invoke('pair-router', payload),
+  verifyPairingCode: (code) => ipcRenderer.invoke('verify-pairing-code', code),
   openRouterDashboard: () => ipcRenderer.invoke('open-router-dashboard'),
   selectPrivateKey: () => ipcRenderer.invoke('select-private-key'),
   inspect: (ip) => ipcRenderer.invoke('inspect', ip),

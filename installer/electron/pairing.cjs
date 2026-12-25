@@ -24,8 +24,8 @@ function isLocalIPv4(address) {
 
 function validateInput(input, agentDir) {
   if (!input || typeof input !== 'object') return 'Pairing details are required.';
-  if (typeof input.pairingCode !== 'string' || !/^[A-F0-9]{24}$/i.test(input.pairingCode)) {
-    return 'Enter the 24-character pairing code from the ISP dashboard.';
+  if (typeof input.pairingCode !== 'string' || !/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{26}$/i.test(input.pairingCode)) {
+    return 'Enter the 26-character pairing code from the ISP dashboard.';
   }
   if (typeof input.ip !== 'string' || net.isIP(input.ip) !== 4) {
     return 'Enter a valid router IPv4 address.';

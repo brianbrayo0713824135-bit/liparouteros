@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool } from '@/lib/db';
 import { generateRouterSecret, hashRouterSecret } from '@/lib/security';
+import { getPairingClientAddress, recordPairingAttempt } from '@/lib/router-pairing-rate-limit';
 
 const pairingSchema = z.object({
-  pairing_code: z.string().regex(/^[A-F0-9]{24}$/i),
+  pairing_code: z.string().regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{26}$/i),
   device_id: z.string().uuid(),
   manufacturer: z.string().trim().min(1).max(64).default('unknown'),
   model: z.string().trim().min(1).max(128).default('unknown'),
@@ -39,6 +40,17 @@ export async function POST(req: NextRequest) {
 
   const client = await getPool().connect();
   try {
+    const address = getPairingClientAddress(req);
+    if (!address) {
+      return NextResponse.json({ error: 'Could not determine the client address for rate limiting.' }, { status: 503 });
+    }
+    const attemptCount = await recordPairingAttempt(client, address);
+    if (attemptCount > 10) {
+      return NextResponse.json(
+        { error: 'Too many pairing attempts. Wait one minute before trying again.' },
+        { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } }
+      );
+    }
     await client.query('BEGIN');
     const codeResult = await client.query<{
       id: string;
@@ -51,7 +63,8 @@ export async function POST(req: NextRequest) {
               r.device_id AS existing_device_id, r.pairing_status
        FROM router_pairing_codes pc
        JOIN routers r ON r.id = pc.router_id AND r.organization_id = pc.organization_id
-       WHERE pc.code_hash = $1 AND pc.consumed_at IS NULL AND pc.expires_at > now()
+       WHERE pc.code_hash = $1 AND pc.consumed_at IS NULL
+         AND pc.revoked_at IS NULL AND pc.expires_at > now()
        FOR UPDATE OF pc, r`,
       [hashRouterSecret(data.pairing_code.toUpperCase())]
     );
@@ -88,7 +101,8 @@ export async function POST(req: NextRequest) {
            ram_mb = $10, flash_free_kb = $11, openwrt_version = $12,
            kernel_version = $13, firmware_version = $14, firmware_build_id = $15,
            agent_version = $16, agent_build_id = $17,
-           pairing_status = 'paired', status = 'offline', wan_status = 'unknown',
+           pairing_status = 'paired', installation_status = 'PAIRING_COMPLETED',
+           status = 'offline', wan_status = 'unknown',
            updated_at = now()
        WHERE id = $18 AND organization_id = $19
        RETURNING router_uid`,

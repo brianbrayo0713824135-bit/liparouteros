@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
 const VOUCHER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /**
  * Generates a unique random uppercase alphanumeric voucher code.
@@ -42,7 +43,19 @@ export function generateRouterSecret(): { prefix: string; secret: string; hash: 
 }
 
 export function generatePairingCode(): { code: string; hash: string } {
-  const code = crypto.randomBytes(12).toString('hex').toUpperCase();
+  const bytes = crypto.randomBytes(16);
+  let code = '';
+  let value = 0;
+  let bits = 0;
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      code += PAIRING_CODE_ALPHABET[(value >>> bits) & 31];
+    }
+  }
+  if (bits > 0) code += PAIRING_CODE_ALPHABET[(value << (5 - bits)) & 31];
   return { code, hash: hashRouterSecret(code) };
 }
 

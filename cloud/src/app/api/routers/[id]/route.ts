@@ -13,7 +13,9 @@ export async function GET(_req: NextRequest, context: RouteContext) {
     if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: 'Invalid router id' }, { status: 400 });
 
     const routerResult = await query(
-      `SELECT id, router_uid, name, location, hardware_model, manufacturer, firmware_version,
+      `SELECT id, router_uid, name, location, description, site_contact, deployment_type,
+              registration_status,
+              installation_status, hardware_model, manufacturer, firmware_version,
               CASE WHEN status = 'maintenance' THEN status
                    WHEN pairing_status = 'paired' AND last_seen_at > now() - interval '90 seconds' THEN 'online'
                    ELSE 'offline' END AS status,

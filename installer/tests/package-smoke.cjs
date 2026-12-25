@@ -23,7 +23,7 @@ for (const file of required) {
 }
 
 const archive = path.join(release, 'win-unpacked', 'resources', 'app.asar');
-for (const entry of ['dist/index.html', 'electron/main.cjs', 'electron/preload.cjs', 'electron/compatibility.cjs', 'electron/pairing.cjs']) {
+for (const entry of ['dist/index.html', 'electron/main.cjs', 'electron/preload.cjs', 'electron/compatibility.cjs', 'electron/pairing.cjs', 'electron/cloud-pairing.cjs']) {
   if (asar.statFile(archive, entry).size === 0) {
     throw new Error(`Packaged application entry is empty: ${entry}`);
   }
